@@ -5,12 +5,6 @@ kind: Kustomization
 resources:
 - default/
 
-configMapGenerator:
-- name: tls-config
-  namespace: '{{ .Release.Namespace }}'
-  literals:
-  - TLS_MIN_VERSION=VersionTLS13
-
 transformers:
 - base/transformer.yaml
 
@@ -125,6 +119,10 @@ patches:
         path: /spec/template/spec/containers/0/image
         value: '{{ .Values.manager.image.url  }}:{{ .Values.manager.image.tag  }}'
       - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
+      - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --tls-min-version=$(TLS_MIN_VERSION)
       - op: add
@@ -133,8 +131,8 @@ patches:
           name: TLS_MIN_VERSION
           valueFrom:
             configMapKeyRef:
-              name: tls-config
-              key: TLS_MIN_VERSION
+              name: ocm-tls-profile
+              key: minTLSVersion
   - target:
       version: v1
       kind: Deployment
@@ -144,6 +142,10 @@ patches:
         path: /spec/template/spec/containers/0/image
         value: '{{ .Values.aso.image.url  }}:{{ .Values.aso.image.tag  }}'
       - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
+      - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --crd-management=none
       - op: add
@@ -152,8 +154,8 @@ patches:
           name: TLS_MIN_VERSION
           valueFrom:
             configMapKeyRef:
-              name: tls-config
-              key: TLS_MIN_VERSION
+              name: ocm-tls-profile
+              key: minTLSVersion
       - op: remove
         path: /spec/template/spec/initContainers
   # Remove CRD delete RBAC rule - only needed by migrate-aso-crd-stored-versions

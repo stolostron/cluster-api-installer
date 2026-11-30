@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tls-config-mc8d9t6m4m
+  namespace: '{{ .Release.Namespace }}'
+data:
+  TLS_MIN_VERSION: VersionTLS13

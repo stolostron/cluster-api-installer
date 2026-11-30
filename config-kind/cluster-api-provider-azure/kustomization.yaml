@@ -6,6 +6,12 @@ resources:
 - default/
 - base/capz-pull-secret.yaml
 
+configMapGenerator:
+- name: tls-config
+  namespace: capz-system
+  literals:
+  - TLS_MIN_VERSION=VersionTLS13
+
 transformers:
 - base/transformer.yaml
 
@@ -31,7 +37,15 @@ patches:
         value: '{{ .Values.manager.image.url  }}:{{ .Values.manager.image.tag  }}'
       - op: add
         path: /spec/template/spec/containers/0/args/-
-        value: --tls-min-version=VersionTLS13
+        value: --tls-min-version=$(TLS_MIN_VERSION)
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: tls-config
+              key: TLS_MIN_VERSION
   - target:
       version: v1
       kind: Deployment
@@ -47,7 +61,10 @@ patches:
         path: /spec/template/spec/containers/0/env/-
         value:
           name: TLS_MIN_VERSION
-          value: VersionTLS13
+          valueFrom:
+            configMapKeyRef:
+              name: tls-config
+              key: TLS_MIN_VERSION
       - op: remove
         path: /spec/template/spec/initContainers
   - target:

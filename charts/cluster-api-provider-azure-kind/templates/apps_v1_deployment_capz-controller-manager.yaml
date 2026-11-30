@@ -28,13 +28,18 @@ spec:
         - --insecure-diagnostics=false
         - --feature-gates=MachinePool=true,AKSResourceHealth=false,EdgeZone=false,ASOAPI=true,APIServerILB=false,ARO=true,SkipMachinePoolModelReconciliation=false
         - --v=0
-        - --tls-min-version=VersionTLS13
+        - --tls-min-version=$(TLS_MIN_VERSION)
         env:
         - name: AZURE_SUBSCRIPTION_ID
           valueFrom:
             secretKeyRef:
               key: subscription-id
               name: capz-manager-bootstrap-credentials
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: TLS_MIN_VERSION
+              name: tls-config-mc8d9t6m4m
         - name: NODE_NAME
           valueFrom:
             fieldRef:

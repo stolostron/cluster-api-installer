@@ -93,11 +93,13 @@ jobs:
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Install CAPI Helm chart
+        env:
+          IMAGE_PULL_SECRET_B64: ${{ secrets.QUAY_IMAGE_PULL_SECRET || 'eyJhdXRocyI6e319' }}
         run: |
           helm upgrade --install capi ${{ env.CAPI_CHART_PATH }} \
             --namespace ${{ env.CAPI_NAMESPACE }} \
             --create-namespace \
-            --set imagePullSecret=${{ secrets.QUAY_IMAGE_PULL_SECRET }} \
+            --set-string "imagePullSecret=${IMAGE_PULL_SECRET_B64}" \
             --wait \
             --timeout 10m
 
@@ -108,11 +110,13 @@ jobs:
           kubectl rollout status deploy/mce-capi-webhook-config -n ${{ env.CAPI_NAMESPACE }} --timeout=600s
 
       - name: Install CAPA Helm chart
+        env:
+          IMAGE_PULL_SECRET_B64: ${{ secrets.QUAY_IMAGE_PULL_SECRET || 'eyJhdXRocyI6e319' }}
         run: |
           helm upgrade --install capa ${{ env.CAPA_CHART_PATH }} \
             --namespace ${{ env.CAPA_NAMESPACE }} \
             --create-namespace \
-            --set imagePullSecret=${{ secrets.QUAY_IMAGE_PULL_SECRET }} \
+            --set-string "imagePullSecret=${IMAGE_PULL_SECRET_B64}" \
             --wait \
             --timeout 10m
 

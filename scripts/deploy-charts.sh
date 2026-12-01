@@ -84,6 +84,20 @@ function set_namespace_and_t {
     esac
 }
 
+function ensure_tls_profile_configmap {
+    local namespace="$1"
+    if kubectl $KUBE_CONTEXT -n "$namespace" get configmap ocm-tls-profile >/dev/null 2>&1; then
+        echo "Using existing ocm-tls-profile ConfigMap in $namespace"
+        return
+    fi
+
+    echo "Creating ocm-tls-profile ConfigMap in $namespace for local chart deployment"
+    kubectl $KUBE_CONTEXT -n "$namespace" create configmap ocm-tls-profile \
+        --from-literal="minTLSVersion=${TLS_MIN_VERSION:-VersionTLS13}" \
+        --from-literal="cipherSuites=${TLS_CIPHER_SUITES:-}" \
+        --dry-run=client -o yaml | kubectl $KUBE_CONTEXT -n "$namespace" apply -f -
+}
+
 CHARTS=$(echo cluster-api $*|tr ' ' '\n'|sort -u|tr '\n' ' ')
 
 if [ "$ARO_NULL_PROVISIONING" = "true" ] ; then
@@ -103,6 +117,9 @@ if [ "$DO_DEPLOY" = true ] ; then
         echo "        PROJECT: $PROJECT"
         echo "      NAMESPACE: $NAMESPACE"
         kubectl $KUBE_CONTEXT get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl $KUBE_CONTEXT create namespace "$NAMESPACE" 
+        if [ "$PROJECT" = "cluster-api" ] || [ "$PROJECT" = "cluster-api-provider-azure" ]; then
+            ensure_tls_profile_configmap "$NAMESPACE"
+        fi
         # Create prerequisites for aro-mockup-proxy
         if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -z "${DEV_ENDPOINT:-}" ] ; then
             KUBECONFIG_FILE=${MOCK_KUBECONFIG_FILE:-"${SCRIPT_DIR}/../aro-mockup-proxy/workload-kubeconfig.yaml"}

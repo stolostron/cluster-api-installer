@@ -1,6 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   labels:
     app.kubernetes.io/name: azure-service-operator
     app.kubernetes.io/version: v2.23.0-hcpclusters.2
@@ -181,8 +183,13 @@ spec:
         - name: TLS_MIN_VERSION
           valueFrom:
             configMapKeyRef:
-              key: TLS_MIN_VERSION
-              name: tls-config-mc8d9t6m4m
+              key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         image: '{{ .Values.aso.image.url  }}:{{ .Values.aso.image.tag  }}'
         imagePullPolicy: Always
         livenessProbe:

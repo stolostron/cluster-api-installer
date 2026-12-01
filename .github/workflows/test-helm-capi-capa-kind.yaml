@@ -76,6 +76,15 @@ jobs:
           helm lint ${{ env.CAPI_CHART_PATH }}
           helm lint ${{ env.CAPA_CHART_PATH }}
 
+      - name: Create the external TLS profile ConfigMap
+        run: |
+          kubectl create namespace ${{ env.CAPI_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create configmap ocm-tls-profile \
+            --namespace ${{ env.CAPI_NAMESPACE }} \
+            --from-literal=minTLSVersion=VersionTLS13 \
+            --from-literal=cipherSuites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Install CAPI Helm chart
         run: |
           helm upgrade --install capi ${{ env.CAPI_CHART_PATH }} \

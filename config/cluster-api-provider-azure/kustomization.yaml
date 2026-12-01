@@ -7,12 +7,6 @@ resources:
 - base/aso-networkpolicy.yaml
 - base/capz-networkpolicy.yaml
 
-configMapGenerator:
-- name: tls-config
-  namespace: capz-system
-  literals:
-  - TLS_MIN_VERSION=VersionTLS13
-
 transformers:
 - base/transformer.yaml
 
@@ -97,6 +91,10 @@ patches:
       kind: Deployment
       name: capz-controller-manager
     patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
       - op: replace
         path: /spec/template/spec/containers/0/image
         value: '{{ .Values.manager.image.url  }}:{{ .Values.manager.image.tag  }}'
@@ -111,18 +109,33 @@ patches:
         path: /spec/template/spec/containers/0/args/-
         value: --tls-min-version=$(TLS_MIN_VERSION)
       - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+      - op: add
         path: /spec/template/spec/containers/0/env/-
         value:
           name: TLS_MIN_VERSION
           valueFrom:
             configMapKeyRef:
-              name: tls-config
-              key: TLS_MIN_VERSION
+              name: ocm-tls-profile
+              key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
   - target:
       version: v1
       kind: Deployment
       name: azureserviceoperator-controller-manager
     patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
       - op: replace
         path: /spec/template/spec/containers/0/image
         value: '{{ .Values.aso.image.url  }}:{{ .Values.aso.image.tag  }}'
@@ -142,8 +155,16 @@ patches:
           name: TLS_MIN_VERSION
           valueFrom:
             configMapKeyRef:
-              name: tls-config
-              key: TLS_MIN_VERSION
+              name: ocm-tls-profile
+              key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
       - op: remove
         path: /spec/template/spec/initContainers
   # Remove CRD delete RBAC rule - only needed by migrate-aso-crd-stored-versions

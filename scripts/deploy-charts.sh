@@ -91,6 +91,11 @@ function ensure_tls_profile_configmap {
         return
     fi
 
+    if [ "$USE_K8S" = true ]; then
+        echo "ERROR: Backplane Operator must create ocm-tls-profile in the MCE target namespace $namespace"
+        return 1
+    fi
+
     echo "Creating ocm-tls-profile ConfigMap in $namespace for local chart deployment"
     kubectl $KUBE_CONTEXT -n "$namespace" create configmap ocm-tls-profile \
         --from-literal="minTLSVersion=${TLS_MIN_VERSION:-VersionTLS13}" \

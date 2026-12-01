@@ -25,10 +25,8 @@ metadata:
  namespace: ${NAMESPACE}
 spec:
  subscriptionID: "${AZURE_SUBSCRIPTION_ID}"
- identityRef:
-    kind: AzureClusterIdentity
-    name: ${AZURE_CLUSTER_IDENTITY_NAME}
-    namespace: ${AZURE_CLUSTER_IDENTITY_NAMESPACE}
+ # KMS key name and version are imported from the ConfigMap written by ASO's VaultKey.
+ # No identityRef is set: CAPZ uses its ASO resource path instead of Azure SDK key creation.
  resources:
    - apiVersion: redhatopenshift.azure.com/${ARO_HCP_VERSION}
      kind: HcpOpenShiftCluster
@@ -128,7 +126,12 @@ spec:
                  vaultName: "${KV}"
                  visibility: Public
                  activeKey:
-                   name: "etcd-data-kms-encryption-key"
+                   nameFromConfig:
+                     name: "${CS_CLUSTER_NAME}-etcd-key"
+                     key: name
+                   versionFromConfig:
+                     name: "${CS_CLUSTER_NAME}-etcd-key"
+                     key: version
          network:
            hostPrefix: 23
            networkType: OVNKubernetes
@@ -354,3 +357,29 @@ ${SWEEPER_DISABLE}        deleteAfter.aro-hcp-ci.redhat.com: "${DELETE_AFTER}"
         sku:
           family: A
           name: standard
+  # ASO creates the etcd encryption key and exports its name and version for the HCP resource.
+  - apiVersion: keyvault.azure.com/v1api20230701
+    kind: VaultKey
+    metadata:
+      name: "${CS_CLUSTER_NAME}-etcd-key"
+      namespace: ${NAMESPACE}
+    spec:
+      azureName: "etcd-data-kms-encryption-key"
+      owner:
+        name: "${KV}"
+      properties:
+        kty: RSA
+        keySize: 2048
+        keyOps:
+          - wrapKey
+          - unwrapKey
+      operatorSpec:
+        createMode: createOrRecover
+        deleteMode: detach
+        configMapExpressions:
+          - name: "${CS_CLUSTER_NAME}-etcd-key"
+            key: name
+            value: self.spec.azureName
+          - name: "${CS_CLUSTER_NAME}-etcd-key"
+            key: version
+            value: "self.status.keyUriWithVersion.split('/')[self.status.keyUriWithVersion.split('/').size() - 1]"

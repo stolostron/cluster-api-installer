@@ -80,9 +80,16 @@ jobs:
         run: |
           kubectl create namespace ${{ env.CAPI_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
           kubectl create configmap ocm-tls-profile \
-            --namespace ${{ env.CAPI_NAMESPACE }} \
+            --namespace default \
             --from-literal=minTLSVersion=VersionTLS13 \
             --from-literal=cipherSuites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 \
+            --dry-run=client -o yaml | kubectl apply -f -
+          TLS_MIN_VERSION=$(kubectl get configmap ocm-tls-profile -n default -o jsonpath='{.data.minTLSVersion}')
+          TLS_CIPHER_SUITES=$(kubectl get configmap ocm-tls-profile -n default -o jsonpath='{.data.cipherSuites}')
+          kubectl create configmap ocm-tls-profile \
+            --namespace ${{ env.CAPI_NAMESPACE }} \
+            --from-literal="minTLSVersion=$TLS_MIN_VERSION" \
+            --from-literal="cipherSuites=$TLS_CIPHER_SUITES" \
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Install CAPI Helm chart

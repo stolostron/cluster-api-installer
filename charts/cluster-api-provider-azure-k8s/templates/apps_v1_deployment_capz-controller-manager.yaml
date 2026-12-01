@@ -31,6 +31,7 @@ spec:
         - --feature-gates=MachinePool=true,AKSResourceHealth=false,EdgeZone=false,ASOAPI=true,APIServerILB=false,ARO=true,SkipMachinePoolModelReconciliation=false
         - --v=0
         - --tls-min-version=$(TLS_MIN_VERSION)
+        - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
         env:
         - name: AZURE_SUBSCRIPTION_ID
           valueFrom:
@@ -41,6 +42,11 @@ spec:
           valueFrom:
             configMapKeyRef:
               key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
               name: ocm-tls-profile
         - name: NODE_NAME
           valueFrom:

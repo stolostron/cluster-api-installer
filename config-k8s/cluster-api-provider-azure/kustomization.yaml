@@ -133,6 +133,17 @@ patches:
             configMapKeyRef:
               name: ocm-tls-profile
               key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
   - target:
       version: v1
       kind: Deployment

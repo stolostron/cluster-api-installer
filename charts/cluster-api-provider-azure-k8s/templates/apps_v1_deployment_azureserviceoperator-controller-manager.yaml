@@ -185,6 +185,11 @@ spec:
             configMapKeyRef:
               key: minTLSVersion
               name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         image: '{{ .Values.aso.image.url  }}:{{ .Values.aso.image.tag  }}'
         imagePullPolicy: Always
         livenessProbe:

@@ -167,6 +167,14 @@ patches:
             configMapKeyRef:
               name: ocm-tls-profile
               key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
       - op: remove
         path: /spec/template/spec/initContainers
   # Remove CRD delete RBAC rule - only needed by migrate-aso-crd-stored-versions

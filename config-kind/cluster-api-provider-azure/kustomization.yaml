@@ -56,13 +56,16 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --crd-management=none
-      - op: add
-        path: /spec/template/spec/containers/0/env/-
-        value:
-          name: TLS_MIN_VERSION
-          value: VersionTLS13
       - op: remove
         path: /spec/template/spec/initContainers
+  - target:
+      version: v1
+      kind: Secret
+      name: aso-controller-settings
+    patch: |-
+      - op: add
+        path: /stringData/TLS_MIN_VERSION
+        value: VersionTLS13
   - target:
       version: v1
       kind: Service

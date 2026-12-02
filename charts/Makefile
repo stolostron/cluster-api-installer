@@ -5,7 +5,7 @@ SYNC2CHARTS ?= true
 DEFAULT_BRANCH ?= release-5.0
 CAPA_BRANCH ?= backplane-5.0
 CAPZ_BRANCH ?= release-1.27
-CAPZ_ASO_VERSION ?= v2.23.0-hcpclusters.2
+CAPZ_ASO_VERSION ?= v2.23.0-hcpclusters.3
 DEFAULT_ORGREPO ?= https://github.com/openshift
 STOLOSTRON_ORGREPO ?= https://github.com/stolostron
 # needs overridable branch, as the non-master branch will differ

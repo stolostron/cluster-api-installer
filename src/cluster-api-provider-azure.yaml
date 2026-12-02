@@ -11641,7 +11641,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: bastionhosts.network.azure.com
 spec:
   conversion:
@@ -14535,7 +14535,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: diagnosticsettings.insights.azure.com
 spec:
   conversion:
@@ -15636,7 +15636,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: extensions.kubernetesconfiguration.azure.com
 spec:
   conversion:
@@ -18343,7 +18343,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: fleetsmembers.containerservice.azure.com
 spec:
   conversion:
@@ -19138,7 +19138,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: hcpopenshiftclusters.redhatopenshift.azure.com
 spec:
   conversion:
@@ -19527,15 +19527,46 @@ spec:
                                         maxLength: 255
                                         minLength: 1
                                         type: string
+                                      nameFromConfig:
+                                        description: 'NameFromConfig: name is the
+                                          name of the keyvault key used for encryption/decryption.'
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                       version:
                                         description: 'Version: version contains the
                                           version of the key to use.'
                                         maxLength: 255
                                         minLength: 1
                                         type: string
-                                    required:
-                                    - name
-                                    - version
+                                      versionFromConfig:
+                                        description: 'VersionFromConfig: version contains
+                                          the version of the key to use.'
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                     type: object
                                   vaultName:
                                     description: 'VaultName: vaultName is the name
@@ -20838,8 +20869,44 @@ spec:
                                         type: object
                                       name:
                                         type: string
+                                      nameFromConfig:
+                                        description: |-
+                                          ConfigMapReference is a reference to a Kubernetes configmap and key in the same namespace as
+                                          the resource it is on.
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                       version:
                                         type: string
+                                      versionFromConfig:
+                                        description: |-
+                                          ConfigMapReference is a reference to a Kubernetes configmap and key in the same namespace as
+                                          the resource it is on.
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                     type: object
                                   vaultName:
                                     type: string
@@ -22007,15 +22074,46 @@ spec:
                                         maxLength: 255
                                         minLength: 1
                                         type: string
+                                      nameFromConfig:
+                                        description: 'NameFromConfig: name is the
+                                          name of the keyvault key used for encryption/decryption.'
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                       version:
                                         description: 'Version: version contains the
                                           version of the key to use.'
                                         maxLength: 255
                                         minLength: 1
                                         type: string
-                                    required:
-                                    - name
-                                    - version
+                                      versionFromConfig:
+                                        description: 'VersionFromConfig: version contains
+                                          the version of the key to use.'
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                     type: object
                                   keyVaultType:
                                     description: 'KeyVaultType: The type of keyvault
@@ -23386,8 +23484,44 @@ spec:
                                         type: object
                                       name:
                                         type: string
+                                      nameFromConfig:
+                                        description: |-
+                                          ConfigMapReference is a reference to a Kubernetes configmap and key in the same namespace as
+                                          the resource it is on.
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                       version:
                                         type: string
+                                      versionFromConfig:
+                                        description: |-
+                                          ConfigMapReference is a reference to a Kubernetes configmap and key in the same namespace as
+                                          the resource it is on.
+                                        properties:
+                                          key:
+                                            description: Key is the key in the Kubernetes
+                                              configmap being referenced
+                                            type: string
+                                          name:
+                                            description: |-
+                                              Name is the name of the Kubernetes configmap being referenced.
+                                              The configmap must be in the same namespace as the resource
+                                            type: string
+                                        required:
+                                        - key
+                                        - name
+                                        type: object
                                     type: object
                                   keyVaultType:
                                     type: string
@@ -24278,7 +24412,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: hcpopenshiftclustersexternalauths.redhatopenshift.azure.com
 spec:
   conversion:
@@ -27049,7 +27183,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: hcpopenshiftclustersnodepools.redhatopenshift.azure.com
 spec:
   conversion:
@@ -30142,7 +30276,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: maintenanceconfigurations.containerservice.azure.com
 spec:
   conversion:
@@ -34823,7 +34957,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: managedclusters.containerservice.azure.com
 spec:
   conversion:
@@ -77487,7 +77621,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: managedclustersagentpools.containerservice.azure.com
 spec:
   conversion:
@@ -90535,7 +90669,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: natgateways.network.azure.com
 spec:
   conversion:
@@ -93201,7 +93335,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: networksecuritygroups.network.azure.com
 spec:
   conversion:
@@ -95049,7 +95183,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: privateendpoints.network.azure.com
 spec:
   conversion:
@@ -99539,7 +99673,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: resourcegroups.resources.azure.com
 spec:
   conversion:
@@ -100071,7 +100205,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: roleassignments.authorization.azure.com
 spec:
   conversion:
@@ -103038,7 +103172,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: userassignedidentities.managedidentity.azure.com
 spec:
   conversion:
@@ -104779,7 +104913,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: vaultkeys.keyvault.azure.com
 spec:
   conversion:
@@ -105804,7 +105938,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: vaults.keyvault.azure.com
 spec:
   conversion:
@@ -109018,7 +109152,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: virtualnetworks.network.azure.com
 spec:
   conversion:
@@ -112219,7 +112353,7 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.19.0
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: virtualnetworkssubnets.network.azure.com
 spec:
   conversion:
@@ -117676,6 +117810,7 @@ rules:
   resources:
   - applications
   - securitygroups
+  - serviceprincipals
   verbs:
   - create
   - delete
@@ -117690,6 +117825,8 @@ rules:
   - applications/finalizers
   - applications/status
   - securitygroups/status
+  - serviceprincipals/finalizers
+  - serviceprincipals/status
   - users/finalizers
   verbs:
   - get
@@ -118236,6 +118373,27 @@ rules:
   - patch
   - update
 - apiGroups:
+  - portal.azure.com
+  resources:
+  - dashboards
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - portal.azure.com
+  resources:
+  - dashboards/finalizers
+  - dashboards/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - quota.azure.com
   resources:
   - quotas
@@ -118366,6 +118524,27 @@ rules:
   - queueauthorizationrules/status
   - topicauthorizationrules/finalizers
   - topicauthorizationrules/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - servicelinker.azure.com
+  resources:
+  - linkers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - servicelinker.azure.com
+  resources:
+  - linkers/finalizers
+  - linkers/status
   verbs:
   - get
   - patch
@@ -118625,6 +118804,20 @@ rules:
   - get
   - patch
   - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: azureserviceoperator-workload-identity-token-creator-role
+rules:
+- apiGroups:
+  - ""
+  resourceNames:
+  - aso-workload
+  resources:
+  - serviceaccounts/token
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -119121,6 +119314,19 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
+  name: azureserviceoperator-workload-identity-token-creator-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: azureserviceoperator-workload-identity-token-creator-role
+subjects:
+- kind: ServiceAccount
+  name: azureserviceoperator-default
+  namespace: capz-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
   labels:
     cluster.x-k8s.io/provider: infrastructure-azure
   name: capz-kubeadm-bootstrap-managed-control-plane-reader-rolebinding
@@ -119183,7 +119389,7 @@ kind: Service
 metadata:
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
     control-plane: controller-manager
   name: azureserviceoperator-controller-manager-metrics-service
   namespace: capz-system
@@ -119199,7 +119405,7 @@ kind: Service
 metadata:
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
   name: azureserviceoperator-webhook-service
   namespace: capz-system
 spec:
@@ -119228,7 +119434,7 @@ kind: Deployment
 metadata:
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
     control-plane: controller-manager
   name: azureserviceoperator-controller-manager
   namespace: capz-system
@@ -119246,7 +119452,7 @@ spec:
         kubectl.kubernetes.io/default-container: manager
       labels:
         app.kubernetes.io/name: azure-service-operator
-        app.kubernetes.io/version: v2.23.0-hcpclusters.2
+        app.kubernetes.io/version: v2.23.0-hcpclusters.3
         control-plane: controller-manager
     spec:
       containers:
@@ -119349,6 +119555,12 @@ spec:
               key: AZURE_SYNC_PERIOD
               name: aso-controller-settings
               optional: true
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            secretKeyRef:
+              key: TLS_MIN_VERSION
+              name: aso-controller-settings
+              optional: true
         - name: USE_WORKLOAD_IDENTITY_AUTH
           valueFrom:
             secretKeyRef:
@@ -119395,6 +119607,12 @@ spec:
           valueFrom:
             secretKeyRef:
               key: ALLOW_MULTI_ENV_MANAGEMENT
+              name: aso-controller-settings
+              optional: true
+        - name: AZURE_WORKLOAD_IDENTITY_AUTH_MODE
+          valueFrom:
+            secretKeyRef:
+              key: AZURE_WORKLOAD_IDENTITY_AUTH_MODE
               name: aso-controller-settings
               optional: true
         - name: POD_NAMESPACE
@@ -121819,6 +122037,27 @@ webhooks:
     - UPDATE
     resources:
     - users
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-apimanagement-azure-com-v20250301preview-backend
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20250301preview.backends.apimanagement.azure.com
+  rules:
+  - apiGroups:
+    - apimanagement.azure.com
+    apiVersions:
+    - v20250301preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - backends
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -125190,6 +125429,27 @@ webhooks:
     service:
       name: azureserviceoperator-webhook-service
       namespace: capz-system
+      path: /mutate-containerregistry-azure-com-v20251101-registry
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20251101.registries.containerregistry.azure.com
+  rules:
+  - apiGroups:
+    - containerregistry.azure.com
+    apiVersions:
+    - v20251101
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - registries
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
       path: /mutate-containerregistry-azure-com-v20251101-registrycacherule
   failurePolicy: Fail
   matchPolicy: Exact
@@ -125204,6 +125464,27 @@ webhooks:
     - UPDATE
     resources:
     - registrycacherules
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-containerregistry-azure-com-v20251101-registryreplication
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20251101.registryreplications.containerregistry.azure.com
+  rules:
+  - apiGroups:
+    - containerregistry.azure.com
+    apiVersions:
+    - v20251101
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - registryreplications
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -128075,6 +128356,27 @@ webhooks:
     resources:
     - iothubs
   sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-devices-azure-com-v20210702-iothub
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20210702.iothubs.devices.azure.com
+  rules:
+  - apiGroups:
+    - devices.azure.com
+    apiVersions:
+    - v20210702
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - iothubs
+  sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
@@ -129119,6 +129421,27 @@ webhooks:
     - UPDATE
     resources:
     - securitygroups
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-entra-azure-com-v1-serviceprincipal
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v1.serviceprincipals.entra.azure.com
+  rules:
+  - apiGroups:
+    - entra.azure.com
+    apiVersions:
+    - v1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - serviceprincipals
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -133220,6 +133543,35 @@ kind: MutatingWebhookConfiguration
 metadata:
   annotations:
     cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
+  name: azureserviceoperator-portal-mwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-portal-azure-com-v20250401preview-dashboard
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20250401preview.dashboards.portal.azure.com
+  rules:
+  - apiGroups:
+    - portal.azure.com
+    apiVersions:
+    - v20250401preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - dashboards
+  sideEffects: None
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
   name: azureserviceoperator-quota-mwh
 webhooks:
 - admissionReviewVersions:
@@ -134555,6 +134907,35 @@ webhooks:
     - UPDATE
     resources:
     - topicauthorizationrules
+  sideEffects: None
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
+  name: azureserviceoperator-servicelinker-mwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-servicelinker-azure-com-v20240401-linker
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20240401.linkers.servicelinker.azure.com
+  rules:
+  - apiGroups:
+    - servicelinker.azure.com
+    apiVersions:
+    - v20240401
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - linkers
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -138111,6 +138492,69 @@ webhooks:
     resources:
     - sitessourcecontrols
   sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-web-azure-com-v20260715-serverfarm
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20260715.serverfarms.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - serverfarms
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-web-azure-com-v20260715-site
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20260715.sites.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - sites
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-web-azure-com-v20260715-sitessourcecontrol
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20260715.sitessourcecontrols.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - sitessourcecontrols
+  sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
@@ -140473,6 +140917,27 @@ webhooks:
     - UPDATE
     resources:
     - users
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-apimanagement-azure-com-v20250301preview-backend
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20250301preview.backends.apimanagement.azure.com
+  rules:
+  - apiGroups:
+    - apimanagement.azure.com
+    apiVersions:
+    - v20250301preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - backends
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -143844,6 +144309,27 @@ webhooks:
     service:
       name: azureserviceoperator-webhook-service
       namespace: capz-system
+      path: /validate-containerregistry-azure-com-v20251101-registry
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20251101.registries.containerregistry.azure.com
+  rules:
+  - apiGroups:
+    - containerregistry.azure.com
+    apiVersions:
+    - v20251101
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - registries
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
       path: /validate-containerregistry-azure-com-v20251101-registrycacherule
   failurePolicy: Fail
   matchPolicy: Exact
@@ -143858,6 +144344,27 @@ webhooks:
     - UPDATE
     resources:
     - registrycacherules
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-containerregistry-azure-com-v20251101-registryreplication
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20251101.registryreplications.containerregistry.azure.com
+  rules:
+  - apiGroups:
+    - containerregistry.azure.com
+    apiVersions:
+    - v20251101
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - registryreplications
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -146729,6 +147236,27 @@ webhooks:
     resources:
     - iothubs
   sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-devices-azure-com-v20210702-iothub
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20210702.iothubs.devices.azure.com
+  rules:
+  - apiGroups:
+    - devices.azure.com
+    apiVersions:
+    - v20210702
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - iothubs
+  sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration
@@ -147773,6 +148301,27 @@ webhooks:
     - UPDATE
     resources:
     - securitygroups
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-entra-azure-com-v1-serviceprincipal
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v1.serviceprincipals.entra.azure.com
+  rules:
+  - apiGroups:
+    - entra.azure.com
+    apiVersions:
+    - v1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - serviceprincipals
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -151874,6 +152423,35 @@ kind: ValidatingWebhookConfiguration
 metadata:
   annotations:
     cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
+  name: azureserviceoperator-portal-vwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-portal-azure-com-v20250401preview-dashboard
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20250401preview.dashboards.portal.azure.com
+  rules:
+  - apiGroups:
+    - portal.azure.com
+    apiVersions:
+    - v20250401preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - dashboards
+  sideEffects: None
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
   name: azureserviceoperator-quota-vwh
 webhooks:
 - admissionReviewVersions:
@@ -153209,6 +153787,35 @@ webhooks:
     - UPDATE
     resources:
     - topicauthorizationrules
+  sideEffects: None
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
+  name: azureserviceoperator-servicelinker-vwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-servicelinker-azure-com-v20240401-linker
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20240401.linkers.servicelinker.azure.com
+  rules:
+  - apiGroups:
+    - servicelinker.azure.com
+    apiVersions:
+    - v20240401
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - linkers
   sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -156759,6 +157366,69 @@ webhooks:
     - web.azure.com
     apiVersions:
     - v20250501
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - sitessourcecontrols
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-web-azure-com-v20260715-serverfarm
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20260715.serverfarms.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - serverfarms
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-web-azure-com-v20260715-site
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20260715.sites.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - sites
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-web-azure-com-v20260715-sitessourcecontrol
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20260715.sitessourcecontrols.web.azure.com
+  rules:
+  - apiGroups:
+    - web.azure.com
+    apiVersions:
+    - v20260715
     operations:
     - CREATE
     - UPDATE

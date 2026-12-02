@@ -358,7 +358,7 @@ ${SWEEPER_DISABLE}        deleteAfter.aro-hcp-ci.redhat.com: "${DELETE_AFTER}"
           family: A
           name: standard
   # ASO creates the etcd encryption key and exports its name and version for the HCP resource.
-  - apiVersion: keyvault.azure.com/v1api20230701
+  - apiVersion: keyvault.azure.com/v20230701
     kind: VaultKey
     metadata:
       name: "${CS_CLUSTER_NAME}-etcd-key"

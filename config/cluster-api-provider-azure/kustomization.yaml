@@ -12,6 +12,19 @@ transformers:
 
 ## Patch the default CAPZ CRDs & CRs with OCP dwonstream CAPZ requirements.
 patches:
+  # CAPZ owns reconciliation of the ASO VaultKey used for etcd encryption.
+  - target:
+      group: rbac.authorization.k8s.io
+      version: v1
+      kind: ClusterRole
+      name: capz-base-manager-role
+    patch: |-
+      - op: test
+        path: /rules/25/apiGroups/0
+        value: keyvault.azure.com
+      - op: add
+        path: /rules/25/resources/-
+        value: vaultkeys
   # Remove unnecessary resources
   - target:
       kind: Certificate

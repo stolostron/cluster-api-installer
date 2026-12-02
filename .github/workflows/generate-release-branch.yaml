@@ -1,0 +1,136 @@
+---
+name: Generate Release Branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      next_version:
+        description: "Next version (major.minor, e.g. 5.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate next version
+        run: |
+          NEXT_VERSION=$(echo "${{ inputs.next_version }}" | xargs)
+          VERSION_REGEX='^[0-9]+\.[0-9]+$'
+          if ! [[ "${NEXT_VERSION}" =~ ${VERSION_REGEX} ]]; then
+            echo "::error::Invalid next version format '${NEXT_VERSION}'. Expected format: major.minor"
+            exit 1
+          fi
+
+          echo "Next: ${NEXT_VERSION} (new pre-staged branch)"
+          echo "NEXT_VERSION=${NEXT_VERSION}" >> $GITHUB_ENV
+
+      - name: Create next branch from main
+        run: |
+          NEXT_BRANCH="backplane-${NEXT_VERSION}"
+          git checkout main
+          git pull
+
+          if git ls-remote --heads origin "${NEXT_BRANCH}" | grep -q "${NEXT_BRANCH}"; then
+            echo "::warning::Branch ${NEXT_BRANCH} already exists and will be reset to main"
+          fi
+
+          git checkout -B "${NEXT_BRANCH}"
+          git push origin "${NEXT_BRANCH}" --force
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update version references and fast-forward targets
+        run: |
+          git checkout main
+
+          # Update the fast-forward target list. Kept in a plain data file
+          # (not inside ffwd-branch.yaml) so GITHUB_TOKEN can push this change;
+          # tokens without the workflows permission cannot modify workflow
+          # files, and GITHUB_TOKEN cannot be granted that permission.
+          FFWD_BRANCHES_FILE=".github/ffwd-branches"
+          if [ ! -f "${FFWD_BRANCHES_FILE}" ]; then
+            echo "::error::${FFWD_BRANCHES_FILE} not found"
+            exit 1
+          fi
+
+          # Sort tracked versions numerically. The oldest branch goes out of
+          # scope when a new one is cut, so it stops receiving fast-forwards
+          # from main; the highest remaining branch is promoted to the
+          # current release, which main tracks.
+          BRANCHES=$(xargs < "${FFWD_BRANCHES_FILE}")
+          mapfile -t SORTED < <(printf '%s\n' ${BRANCHES} | sed 's/^backplane-//' | sort -t. -k1,1n -k2,2n | grep -vx "${NEXT_VERSION}")
+
+          if [ "${#SORTED[@]}" -lt 2 ]; then
+            echo "::error::Expected at least two fast-forward targets, got '${BRANCHES}'"
+            exit 1
+          fi
+
+          FREEZE_VERSION="${SORTED[0]}"
+          CURRENT_VERSION="${SORTED[-1]}"
+
+          echo "Freeze: ${FREEZE_VERSION} (backplane-${FREEZE_VERSION} no longer fast-forwarded)"
+          echo "Current: ${CURRENT_VERSION} (backplane-${CURRENT_VERSION} promoted, tracked by main)"
+
+          # Bump the OCP/MCE cycle on main to the promoted current version:
+          # chart version, MCE image tag (acm-d Quay tags use the X.Y-dev
+          # convention for latest builds), and the openshift/cluster-api
+          # tracking branch. Provider-specific branches are left alone; each
+          # provider updates its own target.
+          sed -i "s/^OCP_VERSION ?= .*/OCP_VERSION ?= ${CURRENT_VERSION}/" charts/Makefile
+          sed -i "s/^MCE_VERSION ?= .*/MCE_VERSION ?= ${CURRENT_VERSION}-dev/" charts/Makefile
+          sed -i "s/^DEFAULT_BRANCH ?= .*/DEFAULT_BRANCH ?= release-${CURRENT_VERSION}/" charts/Makefile
+
+          # The frozen branch no longer receives fast-forwards from main, so
+          # let renovate manage it directly: add it to the configured base
+          # branches.
+          jq --arg branch "backplane-${FREEZE_VERSION}" --indent 4 '
+            .baseBranchPatterns |= (if index($branch) then . else . + [$branch] end) |
+            .packageRules |= map(
+              if has("matchBaseBranches")
+              then .matchBaseBranches |= (if index($branch) then . else . + [$branch] end)
+              else . end
+            )
+          ' renovate.json > renovate.json.new && mv renovate.json.new renovate.json
+
+          {
+            printf 'backplane-%s\n' "${SORTED[@]:1}"
+            printf 'backplane-%s\n' "${NEXT_VERSION}"
+          } > "${FFWD_BRANCHES_FILE}"
+          echo "Fast-forward targets: $(xargs < "${FFWD_BRANCHES_FILE}" | tr '\n' ' ')"
+
+          echo "FREEZE_VERSION=${FREEZE_VERSION}" >> $GITHUB_ENV
+          echo "CURRENT_VERSION=${CURRENT_VERSION}" >> $GITHUB_ENV
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          commit-message: Freeze backplane-${{ env.FREEZE_VERSION }}, pre-stage backplane-${{ env.NEXT_VERSION }}
+          title: Freeze backplane-${{ env.FREEZE_VERSION }}, pre-stage backplane-${{ env.NEXT_VERSION }}
+          body: |
+            Freeze backplane-${{ env.FREEZE_VERSION }}: it goes out of scope and no longer receives fast-forwards from main.
+            backplane-${{ env.CURRENT_VERSION }} is promoted to the current release, which main now tracks.
+            Pre-staging backplane-${{ env.NEXT_VERSION }}, cut from main and added to the fast-forward targets in `.github/ffwd-branches`.
+
+            Charts on main move to the ${{ env.CURRENT_VERSION }} cycle:
+            - `OCP_VERSION` -> `${{ env.CURRENT_VERSION }}`
+            - `MCE_VERSION` -> `${{ env.CURRENT_VERSION }}-dev` (acm-d Quay tag convention)
+            - `DEFAULT_BRANCH` -> `release-${{ env.CURRENT_VERSION }}`
+
+            `backplane-${{ env.FREEZE_VERSION }}` is added to renovate's base branches so it receives dependency updates directly now that main no longer fast-forwards into it.
+
+            Provider tracking branches (CAPA, CAPZ, CAPOA, Metal3, CAPK) are not touched; each provider updates its own target.
+          branch: generate-backplane-${{ env.NEXT_VERSION }}
+          delete-branch: true

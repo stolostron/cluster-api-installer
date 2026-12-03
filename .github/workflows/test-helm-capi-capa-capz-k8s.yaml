@@ -1,0 +1,149 @@
+name: Helm chart deploy test (CAPI + CAPZ k8s charts on kind)
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "charts/cluster-api-k8s/**"
+      - "charts/cluster-api-provider-azure-k8s/**"
+      - ".github/workflows/test-helm-capi-capa-capz-k8s.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      KIND_CLUSTER_NAME: capi-e2e
+      MCE_NAMESPACE: multicluster-engine
+      CAPI_CHART_PATH: charts/cluster-api-k8s
+      CAPZ_CHART_PATH: charts/cluster-api-provider-azure-k8s
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install tooling (kubectl/helm/kind)
+        uses: azure/setup-helm@v5
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v5
+        with:
+          version: v1.29.0
+
+      - name: Install kind
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: ${{ env.KIND_CLUSTER_NAME }}
+          wait: 180s
+
+      - name: Show cluster info
+        run: |
+          kubectl cluster-info
+          kubectl get nodes -o wide
+
+      - name: Install cert-manager
+        run: |
+          kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.14.5/cert-manager.yaml
+          kubectl rollout status deploy/cert-manager -n cert-manager --timeout=300s
+          kubectl rollout status deploy/cert-manager-cainjector -n cert-manager --timeout=300s
+          kubectl rollout status deploy/cert-manager-webhook -n cert-manager --timeout=300s
+
+      - name: Create the shared TLS profile ConfigMap
+        run: |
+          kubectl create namespace ${{ env.MCE_NAMESPACE }}
+          kubectl create configmap ocm-tls-profile \
+            --namespace ${{ env.MCE_NAMESPACE }} \
+            --from-literal=minTLSVersion=VersionTLS13 \
+            --from-literal=cipherSuites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+
+      - name: Create the Quay pull secret
+        env:
+          IMAGE_PULL_SECRET_B64: ${{ secrets.QUAY_IMAGE_PULL_SECRET }}
+        run: |
+          if [ -z "$IMAGE_PULL_SECRET_B64" ]; then
+            echo "QUAY_IMAGE_PULL_SECRET is required to pull the controller images" >&2
+            exit 1
+          fi
+          umask 077
+          docker_config_file=$(mktemp)
+          trap 'rm -f "$docker_config_file"' EXIT
+          printf '%s' "$IMAGE_PULL_SECRET_B64" | base64 --decode > "$docker_config_file"
+          jq -e '.auths | length > 0' "$docker_config_file" >/dev/null
+          kubectl create secret generic quay-image-pull-credentials \
+            --namespace ${{ env.MCE_NAMESPACE }} \
+            --from-file=.dockerconfigjson="$docker_config_file" \
+            --type=kubernetes.io/dockerconfigjson
+
+      - name: Helm lint
+        run: |
+          helm lint ${{ env.CAPI_CHART_PATH }}
+          helm lint ${{ env.CAPZ_CHART_PATH }}
+
+      - name: Install CAPI Helm chart
+        run: |
+          helm upgrade --install capi ${{ env.CAPI_CHART_PATH }} \
+            --namespace ${{ env.MCE_NAMESPACE }} \
+            --timeout 10m
+
+      - name: Wait for CAPI controller
+        run: |
+          kubectl patch serviceaccount capi-manager -n ${{ env.MCE_NAMESPACE }} \
+            --type=merge \
+            -p='{"imagePullSecrets":[{"name":"quay-image-pull-credentials"}]}'
+          kubectl rollout restart deployment/capi-controller-manager -n ${{ env.MCE_NAMESPACE }}
+          kubectl rollout status deploy/capi-controller-manager -n ${{ env.MCE_NAMESPACE }} --timeout=600s
+
+      - name: Install CAPZ Helm chart
+        run: |
+          helm template capz ${{ env.CAPZ_CHART_PATH }} \
+            --include-crds \
+            --namespace ${{ env.MCE_NAMESPACE }} \
+            --set aso.image.url=quay.io/acm-d/azure-service-operator-rhel9 \
+            --set aso.image.tag=5.1-dev \
+            --set manager.image.url=quay.io/acm-d/cluster-api-provider-azure-rhel9 \
+            | kubectl apply --server-side -f -
+
+      - name: Wait for CAPZ and ASO controllers
+        run: |
+          for service_account in capz-manager azureserviceoperator-default; do
+            kubectl patch serviceaccount "$service_account" -n ${{ env.MCE_NAMESPACE }} \
+              --type=merge \
+              -p='{"imagePullSecrets":[{"name":"quay-image-pull-credentials"}]}'
+          done
+          kubectl rollout restart deployment/capz-controller-manager -n ${{ env.MCE_NAMESPACE }}
+          kubectl rollout restart deployment/azureserviceoperator-controller-manager -n ${{ env.MCE_NAMESPACE }}
+          kubectl rollout status deploy/capz-controller-manager -n ${{ env.MCE_NAMESPACE }} --timeout=600s
+          kubectl rollout status deploy/azureserviceoperator-controller-manager -n ${{ env.MCE_NAMESPACE }} --timeout=600s
+
+      - name: Verify controllers use the shared TLS profile
+        run: |
+          kubectl get configmap ocm-tls-profile -n ${{ env.MCE_NAMESPACE }} -o json | jq -e '.data.minTLSVersion == "VersionTLS13" and .data.cipherSuites == "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"'
+          for deployment in capi-controller-manager capz-controller-manager azureserviceoperator-controller-manager; do
+            kubectl get deployment "$deployment" -n ${{ env.MCE_NAMESPACE }} -o json | jq -e '
+              .metadata.annotations["configmap.reloader.stakater.com/reload"] == "ocm-tls-profile" and
+              ([.spec.template.spec.containers[].env[] | select(.name == "TLS_MIN_VERSION") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "minTLSVersion")) and
+              ([.spec.template.spec.containers[].env[] | select(.name == "TLS_CIPHER_SUITES") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "cipherSuites"))
+            '
+          done
+
+      - name: Smoke tests (CRDs and deployments)
+        run: |
+          kubectl get crd clusters.cluster.x-k8s.io
+          kubectl get crd azureclusters.infrastructure.cluster.x-k8s.io
+          kubectl get crd hcpopenshiftclusters.redhatopenshift.azure.com
+          kubectl get deployments -n ${{ env.MCE_NAMESPACE }}
+
+      - name: Dump diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -n ${{ env.MCE_NAMESPACE }} -o wide || true
+          kubectl get events -n ${{ env.MCE_NAMESPACE }} --sort-by=.metadata.creationTimestamp | tail -n 200 || true
+          kubectl logs -n ${{ env.MCE_NAMESPACE }} deploy/capi-controller-manager --tail=200 || true
+          kubectl logs -n ${{ env.MCE_NAMESPACE }} deploy/capz-controller-manager --tail=200 || true
+          kubectl logs -n ${{ env.MCE_NAMESPACE }} deploy/azureserviceoperator-controller-manager --tail=200 || true

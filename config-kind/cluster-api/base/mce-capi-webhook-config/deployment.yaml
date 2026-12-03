@@ -2,6 +2,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   name: mce-capi-webhook-config
   namespace: capi-system
   labels:
@@ -19,6 +21,19 @@ spec:
       containers:
       - args:
           - --webhook-port=9443
+          - --tls-min-version=$(TLS_MIN_VERSION)
+          - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+        env:
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: minTLSVersion
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
         image: quay.io/stolostron/mce-capi-webhook-config:latest
         imagePullPolicy: Always
         name: manager

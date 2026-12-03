@@ -1,6 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   labels:
     app: mce-capi-webhook-config
   name: mce-capi-webhook-config
@@ -18,6 +20,19 @@ spec:
       containers:
       - args:
         - --webhook-port=9443
+        - --tls-min-version=$(TLS_MIN_VERSION)
+        - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+        env:
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         image: '{{ .Values.webhook.image.url  }}:{{ .Values.webhook.image.tag  }}'
         imagePullPolicy: IfNotPresent
         name: manager

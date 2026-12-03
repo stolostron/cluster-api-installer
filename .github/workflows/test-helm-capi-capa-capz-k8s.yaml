@@ -6,6 +6,7 @@ on:
   push:
     branches: [ main ]
     paths:
+      - "charts/cluster-api/**"
       - "charts/cluster-api-k8s/**"
       - "charts/cluster-api-provider-azure-k8s/**"
       - ".github/workflows/test-helm-capi-capa-capz-k8s.yaml"
@@ -85,6 +86,19 @@ jobs:
           helm lint ${{ env.CAPI_CHART_PATH }}
           helm lint ${{ env.CAPZ_CHART_PATH }}
 
+      - name: Verify all CAPI charts include Reloader in the release namespace
+        run: |
+          while read -r chart namespace; do
+            rendered=$(helm template capi "$chart" --namespace "$namespace" \
+              --show-only templates/apps_v1_deployment_capi-reloader.yaml)
+            grep -Fq 'name: capi-reloader' <<<"$rendered"
+            grep -Fq "namespace: '$namespace'" <<<"$rendered"
+          done <<'EOF'
+          charts/cluster-api multicluster-engine
+          charts/cluster-api-kind capi-system
+          charts/cluster-api-k8s multicluster-engine
+          EOF
+
       - name: Install CAPI Helm chart
         run: |
           helm upgrade --install capi ${{ env.CAPI_CHART_PATH }} \
@@ -98,6 +112,18 @@ jobs:
             -p='{"imagePullSecrets":[{"name":"quay-image-pull-credentials"}]}'
           kubectl rollout restart deployment/capi-controller-manager -n ${{ env.MCE_NAMESPACE }}
           kubectl rollout status deploy/capi-controller-manager -n ${{ env.MCE_NAMESPACE }} --timeout=600s
+          kubectl rollout status deploy/capi-reloader -n ${{ env.MCE_NAMESPACE }} --timeout=600s
+
+      - name: Verify installed Reloader can watch the shared namespace
+        run: |
+          kubectl get deployment capi-reloader -n ${{ env.MCE_NAMESPACE }} -o json | jq -e '
+            .spec.template.spec.serviceAccountName == "capi-reloader" and
+            ([.spec.template.spec.containers[] | select(.name == "reloader") | .image] | any(. == "ghcr.io/stakater/reloader:v1.4.25"))
+          '
+          kubectl get clusterrole capi-reloader -o json | jq -e '
+            ([.rules[] | select(.apiGroups == [""] and (.resources | index("configmaps")) and (.verbs | index("watch"))) ] | length > 0) and
+            ([.rules[] | select(.apiGroups == ["apps"] and (.resources | index("deployments")) and (.verbs | index("patch"))) ] | length > 0)
+          '
 
       - name: Install CAPZ Helm chart
         run: |
@@ -130,6 +156,30 @@ jobs:
               ([.spec.template.spec.containers[].env[] | select(.name == "TLS_MIN_VERSION") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "minTLSVersion")) and
               ([.spec.template.spec.containers[].env[] | select(.name == "TLS_CIPHER_SUITES") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "cipherSuites"))
             '
+          done
+
+      - name: Verify ConfigMap changes restart all TLS consumers
+        run: |
+          declare -A previous_generations
+          for deployment in capi-controller-manager capz-controller-manager azureserviceoperator-controller-manager; do
+            previous_generations[$deployment]=$(kubectl get deployment "$deployment" -n ${{ env.MCE_NAMESPACE }} -o jsonpath='{.metadata.generation}')
+          done
+          kubectl patch configmap ocm-tls-profile -n ${{ env.MCE_NAMESPACE }} --type=merge \
+            -p='{"data":{"cipherSuites":"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"}}'
+          for deployment in capi-controller-manager capz-controller-manager azureserviceoperator-controller-manager; do
+            previous_generation=${previous_generations[$deployment]}
+            for attempt in $(seq 1 60); do
+              current_generation=$(kubectl get deployment "$deployment" -n ${{ env.MCE_NAMESPACE }} -o jsonpath='{.metadata.generation}')
+              if [ "$current_generation" -gt "$previous_generation" ]; then
+                break
+              fi
+              sleep 2
+            done
+            if [ "$current_generation" -le "$previous_generation" ]; then
+              echo "Reloader did not update $deployment after ocm-tls-profile changed" >&2
+              exit 1
+            fi
+            kubectl rollout status "deployment/$deployment" -n ${{ env.MCE_NAMESPACE }} --timeout=600s
           done
 
       - name: Smoke tests (CRDs and deployments)

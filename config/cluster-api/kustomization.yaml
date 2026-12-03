@@ -6,6 +6,7 @@ resources:
 - default/
 - base/mce-capi-webhook-config/
 - base/capi-networkpolicy.yaml
+- base/reloader.yaml
 
 transformers:
 - base/transformer.yaml

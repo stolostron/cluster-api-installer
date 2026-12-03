@@ -359,11 +359,6 @@ for deployment in cert-manager cert-manager-cainjector cert-manager-webhook; do
     k rollout status "deployment/$deployment" -n cert-manager --timeout=300s
 done
 
-echo "Installing Stakater Reloader"
-helm upgrade --install --kube-context "$KIND_CONTEXT" reloader reloader \
-    --repo https://stakater.github.io/stakater-charts \
-    --namespace reloader --create-namespace --wait --timeout 5m
-
 k create namespace "$MCE_NAMESPACE" --dry-run=client -o yaml | k apply -f -
 apply_profile "$INITIAL_TLS_VERSION" "$BASE_CIPHER"
 CONFIGMAP_READY=true
@@ -385,6 +380,12 @@ k create secret generic quay-image-pull-credentials -n "$MCE_NAMESPACE" \
 echo "Installing CAPI and CAPZ k8s charts"
 helm upgrade --install --kube-context "$KIND_CONTEXT" capi "$REPO_ROOT/charts/cluster-api-k8s" \
     --namespace "$MCE_NAMESPACE" --create-namespace --wait --timeout 10m
+echo "Waiting for the CAPI chart's Reloader deployment"
+k rollout status deployment/capi-reloader -n "$MCE_NAMESPACE" --timeout=600s
+k get deployment capi-reloader -n "$MCE_NAMESPACE" -o json | jq -e '
+    .spec.template.spec.serviceAccountName == "capi-reloader" and
+    ([.spec.template.spec.containers[] | select(.name == "reloader") | .image] | any(. == "ghcr.io/stakater/reloader:v1.4.25"))
+' >/dev/null
 helm template --kube-context "$KIND_CONTEXT" capz "$REPO_ROOT/charts/cluster-api-provider-azure-k8s" \
     --include-crds --namespace "$MCE_NAMESPACE" \
     --set "aso.image.url=${ASO_IMAGE%:*}" \

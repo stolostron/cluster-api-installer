@@ -73,6 +73,10 @@ patches:
       kind: Deployment
       name: capi-controller-manager
     patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
       - op: replace
         path: /spec/template/spec/containers/0/image
         value: '{{ .Values.manager.image.url  }}:{{ .Values.manager.image.tag  }}'
@@ -92,10 +96,26 @@ patches:
         path: /spec/template/spec/containers/0/securityContext/runAsGroup
       - op: add
         path: /spec/template/spec/containers/0/args/-
-        value: "--tls-min-version=VersionTLS13"
+        value: "--tls-min-version=$(TLS_MIN_VERSION)"
       - op: add
         path: /spec/template/spec/containers/0/args/-
-        value: "--tls-cipher-suites="
+        value: "--tls-cipher-suites=$(TLS_CIPHER_SUITES)"
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
   # Add OCP cert service annotation
   - target:
       kind: Service

@@ -84,6 +84,54 @@ function set_namespace_and_t {
     esac
 }
 
+function ensure_tls_profile_configmap {
+    local namespace="$1"
+    local source_namespace="multicluster-engine"
+    if [ "$USE_K8S" != true ] && [ "$USE_KIND" = true ]; then
+        source_namespace="default"
+    fi
+
+    if ! kubectl $KUBE_CONTEXT get namespace "$source_namespace" >/dev/null 2>&1; then
+        if [ "$USE_K8S" = true ]; then
+            echo "ERROR: MCE target namespace $source_namespace does not exist"
+            return 1
+        fi
+        kubectl $KUBE_CONTEXT create namespace "$source_namespace"
+    fi
+
+    if ! kubectl $KUBE_CONTEXT -n "$source_namespace" get configmap ocm-tls-profile >/dev/null 2>&1; then
+        if [ "$USE_K8S" = true ]; then
+            echo "ERROR: Backplane Operator must create ocm-tls-profile in $source_namespace"
+            return 1
+        fi
+        echo "Creating the local ocm-tls-profile source in $source_namespace"
+        kubectl $KUBE_CONTEXT -n "$source_namespace" create configmap ocm-tls-profile \
+            --from-literal="minTLSVersion=${TLS_MIN_VERSION:-VersionTLS13}" \
+            --from-literal="cipherSuites=${TLS_CIPHER_SUITES:-}" \
+            --dry-run=client -o yaml | kubectl $KUBE_CONTEXT -n "$source_namespace" apply -f -
+    fi
+
+    if [ "$namespace" = "$source_namespace" ]; then
+        echo "Using ocm-tls-profile in $source_namespace"
+        return
+    fi
+
+    local min_tls_version
+    local cipher_suites
+    min_tls_version=$(kubectl $KUBE_CONTEXT -n "$source_namespace" get configmap ocm-tls-profile -o jsonpath='{.data.minTLSVersion}')
+    cipher_suites=$(kubectl $KUBE_CONTEXT -n "$source_namespace" get configmap ocm-tls-profile -o jsonpath='{.data.cipherSuites}')
+    if [ -z "$min_tls_version" ]; then
+        echo "ERROR: ocm-tls-profile in $source_namespace has no minTLSVersion key"
+        return 1
+    fi
+
+    echo "Mirroring ocm-tls-profile from $source_namespace to $namespace for namespace-local pod references"
+    kubectl $KUBE_CONTEXT -n "$namespace" create configmap ocm-tls-profile \
+        --from-literal="minTLSVersion=$min_tls_version" \
+        --from-literal="cipherSuites=$cipher_suites" \
+        --dry-run=client -o yaml | kubectl $KUBE_CONTEXT -n "$namespace" apply -f -
+}
+
 CHARTS=$(echo cluster-api $*|tr ' ' '\n'|sort -u|tr '\n' ' ')
 
 if [ "$ARO_NULL_PROVISIONING" = "true" ] ; then
@@ -103,6 +151,9 @@ if [ "$DO_DEPLOY" = true ] ; then
         echo "        PROJECT: $PROJECT"
         echo "      NAMESPACE: $NAMESPACE"
         kubectl $KUBE_CONTEXT get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl $KUBE_CONTEXT create namespace "$NAMESPACE" 
+        if [ "$PROJECT" = "cluster-api" ] || [ "$PROJECT" = "cluster-api-provider-azure" ]; then
+            ensure_tls_profile_configmap "$NAMESPACE"
+        fi
         # Create prerequisites for aro-mockup-proxy
         if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -z "${DEV_ENDPOINT:-}" ] ; then
             KUBECONFIG_FILE=${MOCK_KUBECONFIG_FILE:-"${SCRIPT_DIR}/../aro-mockup-proxy/workload-kubeconfig.yaml"}

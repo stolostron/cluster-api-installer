@@ -1,6 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   labels:
     cluster.x-k8s.io/provider: cluster-api
     control-plane: controller-manager
@@ -25,9 +27,21 @@ spec:
         - --diagnostics-address=:8443
         - --insecure-diagnostics=false
         - --feature-gates=MachinePool=true,ClusterTopology=false,RuntimeSDK=false,MachineSetPreflightChecks=true,MachineWaitForVolumeDetachConsiderVolumeAttachments=true,PriorityQueue=false,ReconcilerRateLimiting=false,InPlaceUpdates=false,MachineTaintPropagation=false
+        - --tls-min-version=$(TLS_MIN_VERSION)
+        - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
         command:
         - '{{ .Values.manager.cmd  }}'
         env:
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         - name: POD_NAMESPACE
           valueFrom:
             fieldRef:

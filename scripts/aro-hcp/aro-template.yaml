@@ -371,8 +371,8 @@ ${SWEEPER_DISABLE}        deleteAfter.aro-hcp-ci.redhat.com: "${DELETE_AFTER}"
         kty: RSA
         keySize: 2048
         keyOps:
-          - wrapKey
-          - unwrapKey
+          - encrypt
+          - decrypt
       operatorSpec:
         createMode: createOrRecover
         deleteMode: detach

@@ -49,6 +49,10 @@ The generated manifests use `v20261001` by default. Current CRDs serve
 release that still serves it, following the [legacy migration guide](aro-hcp-api-v1api20260901preview-migration.md),
 then use the [migration guide to `v20261001`](aro-hcp-api-v20260901preview-to-v20261001-migration.md).
 
+## etcd KMS key management
+
+The default ARO-HCP deployment template provisions the etcd KMS key through ASO's `VaultKey` resource and imports its name and version into the HCP resource from a ConfigMap. The ASO-managed flow requires the key to allow `encrypt` and `decrypt`. For existing deployments and keys, follow the [VaultKey migration guide](aro-hcp-vaultkey-kms-migration.md).
+
 ## Provisioning ARO
 
 1. Check out the deployment:

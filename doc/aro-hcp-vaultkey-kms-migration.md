@@ -49,17 +49,17 @@ First identify the exact vault, key name, and key version from the current `Vaul
 
 ### Existing cluster that is using the key
 
-Do not delete or purge a key that may protect data in a running cluster. If the existing key version lacks `encrypt`/`decrypt`, update that version's allowed operations in place with an identity that has Key Vault `keys/update` permission. Preserve any operations that the key already needs. For the previous `wrapKey`/`unwrapKey` configuration, for example:
+Do not delete or purge a key that may protect data in a running cluster. A healthy HCP KMS setup must allow the active key to perform the operations it uses, including `encrypt` and `decrypt`; extra operations may differ from this template without making the key unusable. If KMS reports `KeyOperationForbidden`, the active version is missing a required operation. If an existing key version lacks `encrypt`/`decrypt`, update its allowed operations in place with an identity that has Key Vault `keys/update` permission. Preserve operations needed by other consumers. For the previous `wrapKey`/`unwrapKey` configuration, for example:
 
 ```bash
 az keyvault key set-attributes \
   --vault-name "$KV" \
   --name "$KEY_NAME" \
   --version "$KEY_VERSION" \
-  --ops encrypt decrypt wrapKey unwrapKey
+  --ops encrypt decrypt wrapKey unwrapKey --output none
 ```
 
-`--ops` sets the complete allowed-operation list. This command updates the selected version's key attributes; it does not rotate the key material or change its version. The `VaultKey` spec shows the requested operations, but it cannot prove that an already-existing Azure key version has those operations. Do not grant human readers `keys/read` to inspect the key. After updating an active key version, use the HCP KMS health check to verify it can encrypt; `KeyOperationForbidden` in the provider logs indicates the allowed operations still do not match. No key-read access is needed for this verification.
+`--ops` sets the complete allowed-operation list. Azure documents this operation as requiring `keys/update`; it does not require `keys/read`. `--output none` suppresses the CLI response. Use the full operation list needed by all consumers; if you do not have read access, derive it from the existing configuration or source of truth rather than guessing. This command updates the selected version attributes; it does not rotate key material or change the version. The `VaultKey` spec shows the requested operations, but it cannot prove that an already-existing Azure key version has those operations. Do not grant human readers `keys/read` to inspect the key. After updating an active key version, use the HCP KMS health check to verify it can encrypt; `KeyOperationForbidden` in the provider logs indicates the allowed operations still do not match. No key-read access is needed for this verification.
 
 Keep the HCP key reference on the same version unless performing a separately planned HCP key rotation. Confirm the KMS provider health check succeeds after the change.
 

@@ -63,23 +63,6 @@ az keyvault key set-attributes \
 
 Keep the HCP key reference on the same version unless performing a separately planned HCP key rotation. Confirm the KMS provider health check succeeds after the change.
 
-### Failed or not-yet-provisioned test deployment
-
-If the cluster has not started using the key to protect etcd data, remove the stale test key before recreating it with the corrected `keyOps`:
-
-1. Stop the failed test run and identify its exact Key Vault and key.
-2. Delete the unused Azure key, then purge its soft-deleted key record before reusing the same name. Deleting the Kubernetes `VaultKey` alone is insufficient because its `deleteMode` is `detach`:
-
-   ```bash
-   az keyvault key delete --vault-name "$KV" --name "$KEY_NAME"
-   az keyvault key purge --vault-name "$KV" --name "$KEY_NAME"
-   ```
-
-3. If Key Vault purge protection prevents purging, use a new key name or a new vault name for the test instead of waiting for the recovery period.
-4. Regenerate the manifests from the updated `scripts/aro-hcp/aro-template.yaml`, apply them, and confirm the generated `VaultKey.spec.properties.keyOps` contains `encrypt` and `decrypt` before deployment.
-
-`createMode: createOrRecover` can recover a soft-deleted key. If the old key is recovered, ASO may still report a parameter mismatch; changing the manifest alone does not change that key's stored operations.
-
 ## Verify the deployment
 
 Check that ASO reconciled the key and produced its ConfigMap:
@@ -96,6 +79,6 @@ Confirm the ConfigMap contains the key name and version, and that the HCP resour
 | Symptom | Meaning and action |
 | --- | --- |
 | `KeyOperationForbidden`: encrypt is not permitted | The stored key version does not allow `encrypt`. Check the requested `VaultKey.spec.properties.keyOps`, then update the active version through an authorized key-management identity while preserving required operations. Use the KMS health check to verify the fix; do not grant readers `keys/read`. |
-| `KeyCreationParametersDidNotMatchExistingKey` | ASO found an existing or recovered key with different creation parameters. Update the existing version through Key Vault if it is in use; otherwise delete and purge the unused test key or choose a new name. |
+| `KeyCreationParametersDidNotMatchExistingKey` | ASO found an existing key with different creation parameters. For an active key, follow the migration guidance above; changing the `VaultKey` spec alone does not modify an existing Azure key version. |
 | `VaultKey Ready=True` but KMS health fails | Compare the HCP active key version with `status.keyUriWithVersion` and inspect the KMS provider error. The ConfigMap and `VaultKey` spec alone do not prove that an old stored key has the requested operations; `KeyOperationForbidden` identifies an operation mismatch without requiring key-read access. |
 | Key Vault returns `ForbiddenByRbac` | Check the identity used by the operation and its data-plane role. Key operation permissions and the key's `key_ops` are separate checks. |

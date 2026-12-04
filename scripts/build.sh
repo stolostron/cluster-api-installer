@@ -67,6 +67,13 @@ copy_config() {
             _copy_config "$PROJECT_ROOT/${config_type}/${project}/${subdir}" "${project_dir}/${subdir}/${CONFIGDIR}"
         done
     fi
+
+    # Reloader is shared by all CAPI chart variants. The kind and k8s overlays
+    # are built independently, so copy this shared resource into their inputs.
+    if [ "$project" = "cluster-api" ] && [ "$config_type" != "config" ]; then
+        mkdir -p "${project_dir}/${CONFIGDIR}/base"
+        cp -v "$PROJECT_ROOT/config/cluster-api/base/reloader.yaml" "${project_dir}/${CONFIGDIR}/base/"
+    fi
 }
 
 # Helper function to build kustomize resources from a specific config directory

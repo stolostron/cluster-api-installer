@@ -13,6 +13,7 @@ on:
       - "charts/cluster-api-provider-aws-kind/Chart.yaml"
       - "charts/cluster-api-provider-aws-kind/values.yaml"
       - ".github/workflows/test-helm-capi-capa-kind.yaml"
+  workflow_dispatch:
   push:
     branches: [ main ]
     paths:
@@ -76,6 +77,15 @@ jobs:
           helm lint ${{ env.CAPI_CHART_PATH }}
           helm lint ${{ env.CAPA_CHART_PATH }}
 
+      - name: Create the CAPI kind TLS profile ConfigMap
+        run: |
+          kubectl create namespace ${{ env.CAPI_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create configmap ocm-tls-profile \
+            --namespace ${{ env.CAPI_NAMESPACE }} \
+            --from-literal=minTLSVersion=VersionTLS13 \
+            --from-literal=cipherSuites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Install CAPI Helm chart
         run: |
           helm upgrade --install capi ${{ env.CAPI_CHART_PATH }} \
@@ -90,6 +100,55 @@ jobs:
           kubectl get pods -n ${{ env.CAPI_NAMESPACE }} -o wide
           kubectl rollout status deploy/capi-controller-manager -n ${{ env.CAPI_NAMESPACE }} --timeout=600s
           kubectl rollout status deploy/mce-capi-webhook-config -n ${{ env.CAPI_NAMESPACE }} --timeout=600s
+          kubectl rollout status deploy/capi-reloader -n ${{ env.CAPI_NAMESPACE }} --timeout=600s
+
+      - name: Verify CAPI chart installed the shared Reloader
+        run: |
+          kubectl get deployment capi-reloader -n ${{ env.CAPI_NAMESPACE }} -o json | jq -e '
+            .spec.replicas == 1 and
+            .spec.template.spec.serviceAccountName == "capi-reloader" and
+            ([.spec.template.spec.containers[] | select(.name == "reloader") | .image] | any(. == "ghcr.io/stakater/reloader:v1.4.25"))
+          '
+          kubectl get clusterrolebinding capi-reloader -o json | jq -e '
+            .roleRef.kind == "ClusterRole" and
+            .roleRef.name == "capi-reloader" and
+            ([.subjects[] | select(.kind == "ServiceAccount" and .name == "capi-reloader" and .namespace == "${{ env.CAPI_NAMESPACE }}")] | length == 1)
+          '
+
+      - name: Verify labeling webhook uses the shared TLS profile
+        run: |
+          kubectl get deployment mce-capi-webhook-config -n ${{ env.CAPI_NAMESPACE }} -o json | jq -e '
+            .metadata.annotations["configmap.reloader.stakater.com/reload"] == "ocm-tls-profile" and
+            ([.spec.template.spec.containers[0].args[]] | index("--tls-min-version=$(TLS_MIN_VERSION)") != null) and
+            ([.spec.template.spec.containers[0].args[]] | index("--tls-cipher-suites=$(TLS_CIPHER_SUITES)") != null) and
+            ([.spec.template.spec.containers[0].env[] | select(.name == "TLS_MIN_VERSION") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "minTLSVersion")) and
+            ([.spec.template.spec.containers[0].env[] | select(.name == "TLS_CIPHER_SUITES") | .valueFrom.configMapKeyRef] | any(.name == "ocm-tls-profile" and .key == "cipherSuites"))
+          '
+
+      - name: Verify ConfigMap changes restart CAPI controllers
+        run: |
+          capi_generation=$(kubectl get deployment capi-controller-manager -n ${{ env.CAPI_NAMESPACE }} -o jsonpath='{.metadata.generation}')
+          webhook_generation=$(kubectl get deployment mce-capi-webhook-config -n ${{ env.CAPI_NAMESPACE }} -o jsonpath='{.metadata.generation}')
+          kubectl patch configmap ocm-tls-profile -n ${{ env.CAPI_NAMESPACE }} --type=merge \
+            -p='{"data":{"cipherSuites":"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"}}'
+          for deployment in capi-controller-manager mce-capi-webhook-config; do
+            case "$deployment" in
+              capi-controller-manager) previous_generation=$capi_generation ;;
+              mce-capi-webhook-config) previous_generation=$webhook_generation ;;
+            esac
+            for attempt in $(seq 1 60); do
+              current_generation=$(kubectl get deployment "$deployment" -n ${{ env.CAPI_NAMESPACE }} -o jsonpath='{.metadata.generation}')
+              if [ "$current_generation" -gt "$previous_generation" ]; then
+                break
+              fi
+              sleep 2
+            done
+            if [ "$current_generation" -le "$previous_generation" ]; then
+              echo "Reloader did not update $deployment after ocm-tls-profile changed" >&2
+              exit 1
+            fi
+            kubectl rollout status "deployment/$deployment" -n ${{ env.CAPI_NAMESPACE }} --timeout=600s
+          done
 
       - name: Install CAPA Helm chart
         run: |

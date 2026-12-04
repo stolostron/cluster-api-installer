@@ -4,6 +4,7 @@ kind: Kustomization
 ## condsidering resources under cluster-api/config/default directory to generate the CAPI CRDs and CRs
 resources:
 - default/
+- base/reloader.yaml
 
 transformers:
 - base/transformer.yaml
@@ -87,7 +88,33 @@ patches:
         - '{{ .Values.manager.cmd  }}'
       - op: replace
         path: /spec/template/spec/containers/0/args/3
-        value: '--feature-gates=MachinePool=true,ClusterResourceSet=true,ClusterTopology=false,RuntimeSDK=false,MachineSetPreflightChecks=true'
+        value: '--feature-gates=MachinePool=true,ClusterTopology=false,RuntimeSDK=false,MachineSetPreflightChecks=true,MachineWaitForVolumeDetachConsiderVolumeAttachments=true,PriorityQueue=false,ReconcilerRateLimiting=false,InPlaceUpdates=false,MachineTaintPropagation=false'
+      - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-min-version=$(TLS_MIN_VERSION)
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
       - op: replace
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent

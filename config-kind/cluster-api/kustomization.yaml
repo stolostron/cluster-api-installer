@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
 - default/
 - base/mce-capi-webhook-config/
+- base/reloader.yaml
 
 
 transformers:
@@ -39,6 +40,32 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/0
         value: '--watch-filter=multicluster-engine'
+      - op: add
+        path: /metadata/annotations
+        value:
+          configmap.reloader.stakater.com/reload: ocm-tls-profile
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-min-version=$(TLS_MIN_VERSION)
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --tls-cipher-suites=$(TLS_CIPHER_SUITES)
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: minTLSVersion
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
   - target:
       kind: ServiceAccount
       name: capi-manager

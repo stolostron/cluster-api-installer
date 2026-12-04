@@ -41,7 +41,7 @@ Two identities have separate responsibilities:
 - The ASO identity needs Key Vault key-creation permissions. The generated role-assignment template grants it **Key Vault Crypto Officer** on the vault when `AZURE_ASO_PRINCIPAL_ID` is available. If that variable is unset, grant equivalent access to the ASO identity before applying the `VaultKey`.
 - The HCP KMS identity needs **Key Vault Crypto User** on the vault so the KMS provider can use the key. The ARO template includes this role assignment.
 
-The ConfigMap import is handled by ASO. CAPZ does not need a new permission to read the ConfigMap for this flow.
+The ConfigMap import is handled by ASO. CAPZ does not need a new permission to read the ConfigMap for this flow. These permissions are for the service identities; operators and CAPZ do not need Key Vault `keys/read` access or access to key material. Verify the declared operations in the `VaultKey` spec and validate actual use through the HCP KMS health check.
 
 ## Migrating an existing deployment
 
@@ -59,15 +59,7 @@ az keyvault key set-attributes \
   --ops encrypt decrypt wrapKey unwrapKey
 ```
 
-`--ops` sets the complete allowed-operation list. This command updates the selected version's key attributes; it does not rotate the key material or change its version. Then verify the stored operations with an identity that has `keys/read` permission:
-
-```bash
-az keyvault key show \
-  --vault-name "$KV" \
-  --name "$KEY_NAME" \
-  --version "$KEY_VERSION" \
-  --query key.key_ops -o json
-```
+`--ops` sets the complete allowed-operation list. This command updates the selected version's key attributes; it does not rotate the key material or change its version. The `VaultKey` spec shows the requested operations, but it cannot prove that an already-existing Azure key version has those operations. Do not grant human readers `keys/read` to inspect the key. After updating an active key version, use the HCP KMS health check to verify it can encrypt; `KeyOperationForbidden` in the provider logs indicates the allowed operations still do not match. No key-read access is needed for this verification.
 
 Keep the HCP key reference on the same version unless performing a separately planned HCP key rotation. Confirm the KMS provider health check succeeds after the change.
 
@@ -103,7 +95,7 @@ Confirm the ConfigMap contains the key name and version, and that the HCP resour
 
 | Symptom | Meaning and action |
 | --- | --- |
-| `KeyOperationForbidden`: encrypt is not permitted | The stored key version does not allow `encrypt`. Check its actual `key_ops`; add `encrypt` and `decrypt` while preserving any required existing operations. |
+| `KeyOperationForbidden`: encrypt is not permitted | The stored key version does not allow `encrypt`. Check the requested `VaultKey.spec.properties.keyOps`, then update the active version through an authorized key-management identity while preserving required operations. Use the KMS health check to verify the fix; do not grant readers `keys/read`. |
 | `KeyCreationParametersDidNotMatchExistingKey` | ASO found an existing or recovered key with different creation parameters. Update the existing version through Key Vault if it is in use; otherwise delete and purge the unused test key or choose a new name. |
-| `VaultKey Ready=True` but KMS health fails | Compare the HCP active key version with `status.keyUriWithVersion`, and verify the Azure key's actual operations. The ConfigMap and `VaultKey` spec alone do not prove that an old stored key has the requested operations. |
+| `VaultKey Ready=True` but KMS health fails | Compare the HCP active key version with `status.keyUriWithVersion` and inspect the KMS provider error. The ConfigMap and `VaultKey` spec alone do not prove that an old stored key has the requested operations; `KeyOperationForbidden` identifies an operation mismatch without requiring key-read access. |
 | Key Vault returns `ForbiddenByRbac` | Check the identity used by the operation and its data-plane role. Key operation permissions and the key's `key_ops` are separate checks. |

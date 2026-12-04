@@ -52,6 +52,22 @@
       roleDefinitionReference:
         # 12338af0-0e69-4776-bea7-57ae8d297424 represents 'keyVaultCryptoUserRoleId'
         armId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.Authorization/roleDefinitions/12338af0-0e69-4776-bea7-57ae8d297424
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}  # Key Vault Crypto Officer — ASO identity → VaultKey
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}  - apiVersion: authorization.azure.com/v1api20220401
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}    kind: RoleAssignment
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}    metadata:
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      name: ${KV}-aso-key-cryptoofficer
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      namespace: ${NAMESPACE}
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}    spec:
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      owner:
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}        name: ${KV}
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}        group: keyvault.azure.com
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}        kind: Vault
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      principalId: ${AZURE_ASO_PRINCIPAL_ID}
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      principalType: ServicePrincipal
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}      roleDefinitionReference:
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}        # 14b46e9e-c2b7-41b4-b07b-48a6ebf60603 is Key Vault Crypto Officer.
+${ASO_KV_ROLE_ASSIGNMENT_DISABLE}        armId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.Authorization/roleDefinitions/14b46e9e-c2b7-41b4-b07b-48a6ebf60603
   # Reader — service → Reader on kms identity
   - apiVersion: authorization.azure.com/v1api20220401
     kind: RoleAssignment

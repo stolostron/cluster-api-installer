@@ -34,8 +34,8 @@ fi
 
 if [ -n "$FORCE_CAPZ_IMAGE" ] ; then
     # split FORCE_CAPZ_IMAGE to URL & TAG
-    AZURE_ASO_URL="${FORCE_CAPZ_IMAGE%:*}"
-    AZURE_ASO_TAG="${FORCE_CAPZ_IMAGE#*:}"
+    AZURE_CAPZ_URL="${FORCE_CAPZ_IMAGE%:*}"
+    AZURE_CAPZ_TAG="${FORCE_CAPZ_IMAGE#*:}"
 fi
 
 declare -A helm_add_args_a=(

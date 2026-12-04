@@ -2,6 +2,10 @@
 
 This guide describes the ARO-HCP deployment change from CAPZ-side key creation to an ASO-managed `VaultKey`, and how to handle deployments that already have an etcd KMS key.
 
+## Why this approach
+
+ASO v2.23.0-hcpclusters.3 adds the required functionality: it can create the Key Vault key as a `VaultKey` resource and import the resulting name and version into `HcpOpenShiftCluster` through ConfigMap references. This was not possible with the earlier ASO API and CRDs. Using that support makes ASO responsible for key creation and reference propagation, removing the direct ARM/Azure SDK key-creation path from CAPZ. That separation matters for upstreaming the ARO-HCP changes into CAPZ: the ARO-specific deployment can declare the key through ASO instead of adding a special-case Azure API call to the provider.
+
 The flow applies to the generated `v20260901preview` and `v20261001` HCP templates, which support ConfigMap imports for the active KMS key. The legacy `v1api20251223preview` template remains on its existing KMS flow.
 
 ## Deployment flow

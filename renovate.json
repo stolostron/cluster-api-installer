@@ -1,5 +1,18 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+        "security:only-security-updates"
+    ],
+    "vulnerabilityAlerts": {
+        "enabled": true,
+        "groupName": "vulnerable dependencies",
+        "groupSlug": "vulnerable-dependencies",
+        "minimumReleaseAge": null,
+        "labels": [
+            "acknowledge-security-fixes-only",
+            "ok-to-test"
+        ]
+    },
     "baseBranchPatterns": [
         "main",
         "backplane-5.0",
@@ -15,13 +28,38 @@
     },
     "packageRules": [
         {
+            "description": "Disable regular version and digest updates; Renovate security alerts bypass this rule.",
+            "matchPackageNames": [
+                "*"
+            ],
+            "enabled": false
+        },
+        {
+            "description": "Group container base image updates into a single PR per base branch",
             "matchManagers": [
                 "dockerfile"
             ],
-            "matchFileNames": [
-                "mce-capi-webhook-config/Dockerfile"
+            "enabled": true,
+            "groupName": "container base images",
+            "groupSlug": "docker-images"
+        },
+        {
+            "description": "Keep the Go builder image on its pinned minor on z-stream branches; digest and patch updates only",
+            "matchManagers": [
+                "dockerfile"
             ],
-            "enabled": true
+            "matchPackageNames": [
+                "registry.redhat.io/openshift/golang-builder"
+            ],
+            "matchBaseBranches": [
+                "backplane-5.0",
+                "/^backplane-2\\.1[0-99]$\/"
+            ],
+            "matchUpdateTypes": [
+                "major",
+                "minor"
+            ],
+            "enabled": false
         },
         {
             "matchBaseBranches": [
@@ -38,21 +76,13 @@
             ]
         },
         {
+            "description": "Group GitHub Actions updates into a single PR per base branch",
             "matchManagers": [
-                "gomod"
+                "github-actions"
             ],
-            "enabled": false,
-            "groupName": "go dependencies",
-            "groupSlug": "go-deps"
-        },
-        {
-            "matchManagers": [
-                "gomod"
-            ],
-            "matchDepTypes": [
-                "indirect"
-            ],
-            "enabled": false
+            "enabled": true,
+            "groupName": "github actions",
+            "groupSlug": "github-actions"
         }
     ],
     "rebaseWhen": "behind-base-branch",

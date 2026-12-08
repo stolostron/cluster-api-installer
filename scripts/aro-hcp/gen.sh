@@ -113,6 +113,22 @@ if [ "$USE_CI" != "true" ] ; then
     fi
 fi
 
+# ASO creates the etcd encryption key through the Key Vault data plane. When the
+# principal ID was not supplied with the workload identity settings, resolve it
+# from the client ID so the generated RoleAssignment can grant access to this vault.
+if [ -z "${AZURE_ASO_PRINCIPAL_ID:-}" ] && [ "${USE_CI:-}" != "true" ]; then
+    ASO_AUTH_CLIENT_ID=${AZURE_ASO_CLIENT_ID:-${AZURE_CLIENT_ID}}
+    export AZURE_ASO_PRINCIPAL_ID=$(az ad sp show --id "$ASO_AUTH_CLIENT_ID" --query id --output tsv)
+fi
+
+export ASO_KV_ROLE_ASSIGNMENT_DISABLE="#"
+if [ -n "${AZURE_ASO_PRINCIPAL_ID:-}" ]; then
+    ASO_KV_ROLE_ASSIGNMENT_DISABLE=""
+else
+    echo "⚠ AZURE_ASO_PRINCIPAL_ID is unset; ensure the ASO identity already has Key Vault key creation permissions"
+fi
+export ASO_KV_ROLE_ASSIGNMENT_DISABLE
+
 
 if [ -z "$OPERATORS_UAMIS_SUFFIX" ] ; then
     OPERATORS_UAMIS_SUFFIX_FILE="${OPERATORS_UAMIS_SUFFIX_FILE:-operators-uamis-suffix.txt}"
@@ -170,8 +186,6 @@ export SUBNET="$NAME_PREFIX-subnet-$OPERATORS_UAMIS_SUFFIX"
 export INTEGRATION_SUBNET="$NAME_PREFIX-integration-subnet-$OPERATORS_UAMIS_SUFFIX"
 export NSG="$NAME_PREFIX-nsg-$OPERATORS_UAMIS_SUFFIX"
 export KV="$NAME_PREFIX-kv-$OPERATORS_UAMIS_SUFFIX"
-export KV_VERSION="40037529f72042cbb4f69ddb97b8bced"
-
 # Settings needed for AzureClusterIdentity used by the AzureCluster
 export AZURE_CLUSTER_IDENTITY_NAME="cluster-identity"
 export AZURE_CLUSTER_IDENTITY_NAMESPACE="$NAMESPACE"
@@ -213,6 +227,7 @@ if [ -n "$CREATE_CREDENTIALS" ] ; then
 fi
 
 if [ "$ARO_HCP_VERSION" == "v1api20251223preview" ] ; then
+    # The legacy API template predates ASO's ConfigMap import fields and keeps the legacy KMS flow.
     ARO_TEMPLATE=${ARO_TEMPLATE:-'aro-template-v1api20251223preview.yaml'}
 fi
 ARO_TEMPLATE=${ARO_TEMPLATE:-'aro-template.yaml'}

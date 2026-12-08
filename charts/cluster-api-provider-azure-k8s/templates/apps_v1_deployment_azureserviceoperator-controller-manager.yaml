@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   labels:
     app.kubernetes.io/name: azure-service-operator
-    app.kubernetes.io/version: v2.23.0-hcpclusters.2
+    app.kubernetes.io/version: v2.23.0-hcpclusters.3
     control-plane: azureserviceoperator-controller-manager
   name: azureserviceoperator-controller-manager
   namespace: '{{ .Release.Namespace }}'
@@ -21,7 +21,7 @@ spec:
         kubectl.kubernetes.io/default-container: manager
       labels:
         app.kubernetes.io/name: azure-service-operator
-        app.kubernetes.io/version: v2.23.0-hcpclusters.2
+        app.kubernetes.io/version: v2.23.0-hcpclusters.3
         control-plane: azureserviceoperator-controller-manager
     spec:
       containers:
@@ -126,6 +126,12 @@ spec:
               key: AZURE_SYNC_PERIOD
               name: aso-controller-settings
               optional: true
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            secretKeyRef:
+              key: TLS_MIN_VERSION
+              name: aso-controller-settings
+              optional: true
         - name: USE_WORKLOAD_IDENTITY_AUTH
           valueFrom:
             secretKeyRef:
@@ -174,12 +180,16 @@ spec:
               key: ALLOW_MULTI_ENV_MANAGEMENT
               name: aso-controller-settings
               optional: true
+        - name: AZURE_WORKLOAD_IDENTITY_AUTH_MODE
+          valueFrom:
+            secretKeyRef:
+              key: AZURE_WORKLOAD_IDENTITY_AUTH_MODE
+              name: aso-controller-settings
+              optional: true
         - name: POD_NAMESPACE
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
-        - name: TLS_MIN_VERSION
-          value: VersionTLS13
         image: '{{ .Values.aso.image.url  }}:{{ .Values.aso.image.tag  }}'
         imagePullPolicy: Always
         livenessProbe:

@@ -30,6 +30,7 @@ CAPZ_ASO_CRDS="${CAPZ_ASO_CRDS:-\
     roleassignments.authorization.azure.com \
     userassignedidentities.managedidentity.azure.com \
     vaults.keyvault.azure.com \
+    vaultkeys.keyvault.azure.com \
     virtualnetworks.network.azure.com \
     virtualnetworkssubnets.network.azure.com \
 }"

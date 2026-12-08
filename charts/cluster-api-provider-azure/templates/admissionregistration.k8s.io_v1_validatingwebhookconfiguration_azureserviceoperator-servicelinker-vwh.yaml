@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+  name: azureserviceoperator-servicelinker-vwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-servicelinker-azure-com-v20240401-linker
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20240401.linkers.servicelinker.azure.com
+  rules:
+  - apiGroups:
+    - servicelinker.azure.com
+    apiVersions:
+    - v20240401
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - linkers
+  sideEffects: None

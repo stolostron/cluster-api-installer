@@ -56,6 +56,7 @@ Then (for each provider project):
 
 There are also [GitHub workflows](./doc/GitHub-Actions.md) for synchronization.  
 See [this documentation](./doc/Adding-NewProvider.md) if you want to add a new provider.
+See [Release.md](./doc/Release.md) for how release branches are cut and fast-forwarded.
 
 ### Commands
 * To sync:

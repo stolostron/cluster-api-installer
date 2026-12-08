@@ -13,8 +13,6 @@ permissions:
 jobs:
   fast-forward:
     runs-on: ubuntu-latest
-    env:
-      TARGET_BRANCHES: backplane-5.1 backplane-5.2
 
     steps:
       - name: Checkout repo
@@ -30,7 +28,7 @@ jobs:
         run: |
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
-          for branch in ${TARGET_BRANCHES}; do
+          for branch in $(xargs < .github/ffwd-branches); do
             echo "--- Fast-forwarding ${branch} ---"
             git checkout "${branch}"
             git merge --ff-only "${{ github.sha }}"

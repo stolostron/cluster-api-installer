@@ -47,6 +47,10 @@ build-helm-charts: $(YQ) $(KUSTOMIZE) $(CLUSTERCTL) $(HELM)
 test-charts-crc:
 	$(MAKE) -C ./charts test-chart-crc
 
+.PHONY: test-scripts
+test-scripts:
+	./scripts/test-check-aso-crds.sh
+
 
 .PHONY: clean
 clean:

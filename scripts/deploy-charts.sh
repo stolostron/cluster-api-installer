@@ -6,6 +6,12 @@ DO_DEPLOY=${DO_DEPLOY:-true}
 DO_CHECK=${DO_CHECK:-true}
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 IMAGE_PULL_SECRET_B64=${IMAGE_PULL_SECRET_B64:-eyJhdXRocyI6e319}
+# ASO CRDs (<crd-name>/<version>) that must be served once the Azure kind chart
+# is applied; see scripts/check-aso-crds.sh. ASO runs with --crd-management=none,
+# so it only reconciles kinds whose CRDs this chart installs. Keep the names in
+# sync with CAPZ_ASO_CRDS in config-kind/cluster-api-provider-azure/hack.sh.
+# An empty value falls back to the default: the check cannot be disabled.
+ASO_REQUIRED_CRDS=${ASO_REQUIRED_CRDS:-diagnosticsettings.insights.azure.com/v1api20210501preview}
 declare -A DEPLOYMENTS=()
 
 [ -s ./replace-params ] && . ./replace-params
@@ -129,6 +135,13 @@ if [ "$DO_DEPLOY" = true ] ; then
             --set imagePullSecret=${IMAGE_PULL_SECRET_B64} \
             --set "Release.Namespace=$NAMESPACE" \
             ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG|kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f - --server-side --force-conflicts
+        # Fail the bootstrap now, independently of DO_CHECK, if ASO CRDs required
+        # by the Azure kind chart consumers are missing or unusable.
+        if [ "$PROJECT" = "cluster-api-provider-azure" ] && [ "$CHART_SUFFIX" = "-kind" ] ; then
+            echo "      CHECK ASO CRDs: $ASO_REQUIRED_CRDS"
+            # shellcheck disable=SC2086 # ASO_REQUIRED_CRDS is a space-separated list
+            KUBE_CONTEXT="$KUBE_CONTEXT" "${SCRIPT_DIR}/check-aso-crds.sh" $ASO_REQUIRED_CRDS
+        fi
         # Wait for cert-manager to issue the TLS certificate before proceeding
         if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -z "${DEV_ENDPOINT:-}" ] ; then
             echo "  Waiting for TLS secret aro-mockup-proxy-tls to be created by cert-manager..."

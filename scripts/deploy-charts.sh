@@ -20,7 +20,7 @@ declare -A DEPLOYMENTS=()
 
 [ -s ./replace-params ] && . ./replace-params
 
-if [ "$USE_KIND" = true -o "$USE_K8S" = true ] ; then
+if [ "$USE_KIND" = true ] || [ "$USE_K8S" = true ] ; then
     [ "$USE_KIND" = true ] && CHART_SUFFIX="-kind"
     [ "$USE_K8S" = true ] && CHART_SUFFIX="-k8s"
     if [ -n "$USE_KUBECONFIG" ] ; then
@@ -52,7 +52,7 @@ function set_namespace_and_t {
         T="capi"
         NAMESPACE=${NAMESPACE:-"capi-system"}
         DEPLOYMENTS[$NAMESPACE]="${T}-controller-manager"
-        if [ "$USE_KIND" != true -a "$USE_K8S" != true ] ; then
+        if [ "$USE_KIND" != true ] && [ "$USE_K8S" != true ] ; then
             DEPLOYMENTS[$NAMESPACE]="${DEPLOYMENTS[$NAMESPACE]} mce-capi-webhook-config"
         fi
         ;;
@@ -87,6 +87,7 @@ function set_namespace_and_t {
     esac
 }
 
+# shellcheck disable=SC2048 # chart names may be passed as one space-separated word
 CHARTS=$(echo cluster-api $*|tr ' ' '\n'|sort -u|tr '\n' ' ')
 
 if [ "$ARO_NULL_PROVISIONING" = "true" ] ; then
@@ -128,10 +129,11 @@ if [ "$DO_DEPLOY" = true ] ; then
         fi
         # Pass DEV_ENDPOINT to aro-mockup-proxy chart when set
         DEV_ENDPOINT_ARG=""
-        if [ "$PROJECT" = "aro-mockup-proxy" -a -n "$DEV_ENDPOINT" ] ; then
+        if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -n "$DEV_ENDPOINT" ] ; then
             DEV_ENDPOINT_ARG="--set config.devEndpoint=$DEV_ENDPOINT --set kubeconfig.secretName="
             echo "  DEV_ENDPOINT: $DEV_ENDPOINT (hcpOpenShiftCluster requests will be forwarded)"
         fi
+        # shellcheck disable=SC2154 # helm_add_args_a is defined in ./replace-params
         echo "      HELM ARGS: --set Release.Namespace=$NAMESPACE" ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG
         HELM_NAME_ARG=""
         [ -n "$HELM_RELEASE_NAME" ] && HELM_NAME_ARG="--name-template=$HELM_RELEASE_NAME"
@@ -179,7 +181,7 @@ if [ "$DO_CHECK" = true ] ; then
                 echo "Waiting for $D controller (in $i namespace):"
                 kubectl $KUBE_CONTEXT events -n "$i" --watch &
                 CH_PID=$!
-                trap "kill $CH_PID 2>/dev/null || true" EXIT
+                trap 'kill "$CH_PID" 2>/dev/null || true' EXIT
                 kubectl $KUBE_CONTEXT -n "$i" wait deployment/${D} --for condition=Available=True  --timeout=10m
                 kill $CH_PID 2>/dev/null || true
                 echo

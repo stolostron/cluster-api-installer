@@ -11,6 +11,10 @@ IMAGE_PULL_SECRET_B64=${IMAGE_PULL_SECRET_B64:-eyJhdXRocyI6e319}
 # so it only reconciles kinds whose CRDs this chart installs. Keep the names in
 # sync with CAPZ_ASO_CRDS in config-kind/cluster-api-provider-azure/hack.sh.
 # An empty value falls back to the default: the check cannot be disabled.
+# ASO_CRD_CHECK_TIMEOUT (default 60s), if set in the environment, is passed
+# through to check-aso-crds.sh. It bounds each kubectl API request and each
+# Established wait, not the total duration of the check (kubectl may retry
+# API discovery).
 ASO_REQUIRED_CRDS=${ASO_REQUIRED_CRDS:-diagnosticsettings.insights.azure.com/v1api20210501preview}
 declare -A DEPLOYMENTS=()
 
@@ -137,6 +141,12 @@ if [ "$DO_DEPLOY" = true ] ; then
             ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG|kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f - --server-side --force-conflicts
         # Fail the bootstrap now, independently of DO_CHECK, if ASO CRDs required
         # by the Azure kind chart consumers are missing or unusable.
+        # ASO (--crd-management=none) discovers labelled CRDs at process startup.
+        # The check verifies through the API that each CRD is present, Established,
+        # serves the version and carries the ASO label. It is designed for a fresh
+        # bootstrap, where the CRDs are applied before the ASO Deployment. It does
+        # not restart an already-running ASO pod or prove that such a pod has
+        # refreshed its controllers.
         if [ "$PROJECT" = "cluster-api-provider-azure" ] && [ "$CHART_SUFFIX" = "-kind" ] ; then
             echo "      CHECK ASO CRDs: $ASO_REQUIRED_CRDS"
             # shellcheck disable=SC2086 # ASO_REQUIRED_CRDS is a space-separated list

@@ -7,7 +7,8 @@
 # and starts controllers only for those. A CRD that is missing from the chart,
 # not Established, not serving the expected version, or not labelled is
 # therefore only noticed much later, when a workload uses it. This check
-# reports such a problem during bootstrap instead.
+# reports such a problem during bootstrap instead. It reads the CRDs through
+# the API only: it does not inspect or restart the ASO pod.
 #
 # Usage: check-aso-crds.sh <crd-name>/<version> [<crd-name>/<version> ...]
 #   e.g. check-aso-crds.sh diagnosticsettings.insights.azure.com/v1api20210501preview
@@ -15,8 +16,11 @@
 # Environment:
 #   KUBE_CONTEXT           optional kubectl arguments selecting the cluster, word-split
 #                          like in scripts/deploy-charts.sh (e.g. --context=kind-aso2)
-#   ASO_CRD_CHECK_TIMEOUT  bound for every API request and for the Established wait
-#                          of each CRD, as a duration such as 60s or 2m (default: 60s)
+#   ASO_CRD_CHECK_TIMEOUT  duration such as 60s or 2m (default: 60s), passed to every
+#                          kubectl call as --request-timeout and to the Established
+#                          wait of each CRD as --timeout. It bounds each API request
+#                          and that wait, not the total run time: a kubectl command
+#                          can take longer because kubectl may retry API discovery.
 #
 # Exit status: 0 when all CRDs pass, 1 when any check fails, 2 on usage errors.
 set -o nounset

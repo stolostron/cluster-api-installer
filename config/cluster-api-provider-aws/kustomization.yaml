@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
 - default/
 - base/capa-networkpolicy.yaml
+- base/capa-tls-profile-defaults.yaml
 
 transformers:
 - base/transformer.yaml
@@ -134,6 +135,13 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: '--disable-controllers=unmanaged'
+      # Always define TLS_MIN_VERSION / TLS_CIPHER_SUITES from capa-tls-profile-defaults configMap so that
+      # references in args resolve even when ocm-tls-profile cm is absent.
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom
+        value:
+        - configMapRef:
+            name: capa-tls-profile-defaults
       - op: add
         path: /spec/template/spec/containers/0/env
         value:
@@ -143,6 +151,18 @@ patches:
           value: '{{ .Values.rosa.ocmToken  }}'
         - name: OCM_CONFIG
           value: /ocm/ocm.json
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: minTLSVersion
+              optional: true
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              name: ocm-tls-profile
+              key: cipherSuites
+              optional: true
       - op: add
         path: /spec/template/spec/containers/0/volumeMounts/0
         value:
@@ -154,6 +174,24 @@ patches:
           emptyDir:
             sizeLimit: 1Mi
           name: ocm
+      # Trust the hub cluster CA bundle (Proxy.spec.trustedCA). MCE injects
+      # ConfigMap trusted-ca-bundle is optional so CAPA pod able to start if configMap not available.
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          mountPath: /etc/pki/ca-trust/extracted/pem/
+          name: trusted-ca-bundle
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: trusted-ca-bundle
+          configMap:
+            defaultMode: 440
+            items:
+            - key: ca-bundle.crt
+              path: tls-ca-bundle.pem
+            name: trusted-ca-bundle
+            optional: true
       - op: replace
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent
@@ -165,10 +203,10 @@ patches:
         path: /spec/template/spec/securityContext/fsGroup
       - op: add
         path: /spec/template/spec/containers/0/args/-
-        value: "--tls-min-version=VersionTLS13"
+        value: "--tls-min-version=$(TLS_MIN_VERSION)"
       - op: add
         path: /spec/template/spec/containers/0/args/-
-        value: "--tls-cipher-suites="
+        value: "--tls-cipher-suites=$(TLS_CIPHER_SUITES)"
   # Add OCP cert service annotation
   - target:
       kind: Service

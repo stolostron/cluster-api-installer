@@ -81,7 +81,7 @@ patches:
   - target:
       version: v1
       kind: CustomResourceDefinition
-      name: ((azureclusteridentities|azureclusters|azureclustertemplates|azuremachinepoolmachines|azuremachinepools|azuremachines|azuremachinetemplates).infrastructure.cluster.x-k8s.io|((bastionhosts|natgateways|networksecuritygroups|privateendpoints|virtualnetworks|virtualnetworkssubnets).network|extensions.kubernetesconfiguration|fleetsmembers.containerservice|(hcpopenshiftclusters|hcpopenshiftclustersexternalauths|hcpopenshiftclustersnodepools).redhatopenshift|managedclusters.containerservice|managedclustersagentpools.containerservice|resourcegroups.resources|roleassignments.authorization|userassignedidentities.managedidentity|vaults.keyvault).azure.com)
+      name: ((azureclusteridentities|azureclusters|azureclustertemplates|azuremachinepoolmachines|azuremachinepools|azuremachines|azuremachinetemplates).infrastructure.cluster.x-k8s.io|((bastionhosts|natgateways|networksecuritygroups|privateendpoints|virtualnetworks|virtualnetworkssubnets).network|diagnosticsettings.insights|extensions.kubernetesconfiguration|fleetsmembers.containerservice|(hcpopenshiftclusters|hcpopenshiftclustersexternalauths|hcpopenshiftclustersnodepools).redhatopenshift|managedclusters.containerservice|managedclustersagentpools.containerservice|resourcegroups.resources|roleassignments.authorization|userassignedidentities.managedidentity|vaults.keyvault).azure.com)
     patch: |-
       - op: replace
         path: /spec/conversion/webhook/clientConfig/service/namespace

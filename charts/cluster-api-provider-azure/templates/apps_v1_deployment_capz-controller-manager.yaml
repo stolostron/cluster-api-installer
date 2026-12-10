@@ -28,7 +28,8 @@ spec:
         - --insecure-diagnostics=false
         - --feature-gates=MachinePool=true,AKSResourceHealth=false,EdgeZone=false,ASOAPI=true,APIServerILB=false,ARO=true,SkipMachinePoolModelReconciliation=false
         - --v=0
-        - --tls-min-version=VersionTLS13
+        - --tls-min-version=$(TLS_MIN_VERSION)
+        - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
         env:
         - name: AZURE_SUBSCRIPTION_ID
           valueFrom:
@@ -51,6 +52,16 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.uid
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         image: '{{ .Values.manager.image.url  }}:{{ .Values.manager.image.tag  }}'
         imagePullPolicy: Always
         livenessProbe:

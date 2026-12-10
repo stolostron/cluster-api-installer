@@ -18,11 +18,24 @@ spec:
       containers:
       - args:
         - --webhook-port=9443
+        - --tls-min-version=$(TLS_MIN_VERSION)
+        - --tls-cipher-suites=$(TLS_CIPHER_SUITES)
         command:
         - /mce-capi-webhook-config
         image: '{{ .Values.webhook.image.url  }}:{{ .Values.webhook.image.tag  }}'
         imagePullPolicy: IfNotPresent
         name: manager
+        env:
+        - name: TLS_MIN_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: minTLSVersion
+              name: ocm-tls-profile
+        - name: TLS_CIPHER_SUITES
+          valueFrom:
+            configMapKeyRef:
+              key: cipherSuites
+              name: ocm-tls-profile
         ports:
         - containerPort: 9443
           name: webhook-server

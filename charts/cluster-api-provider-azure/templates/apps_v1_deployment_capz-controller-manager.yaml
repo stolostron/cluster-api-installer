@@ -1,6 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   labels:
     cluster.x-k8s.io/provider: infrastructure-azure
     control-plane: capz-controller-manager

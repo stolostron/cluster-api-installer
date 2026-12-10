@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: capi-reloader
+  namespace: '{{ .Release.Namespace }}'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: reloader
+      app.kubernetes.io/instance: capi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: reloader
+        app.kubernetes.io/instance: capi
+    spec:
+      serviceAccountName: capi-reloader
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: reloader
+        image: '{{ .Values.reloader.image.url }}:{{ .Values.reloader.image.tag }}'
+        imagePullPolicy: IfNotPresent
+        args:
+        - --log-level=info
+        - --reload-on-create=true
+        - --sync-after-restart=true
+        - --resources-to-ignore=secrets
+        - --ignored-workload-types=jobs,cronjobs
+        env:
+        - name: RELOADER_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: RELOADER_DEPLOYMENT_NAME
+          value: capi-reloader
+        ports:
+        - name: http
+          containerPort: 9090
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: http
+          timeoutSeconds: 5
+          failureThreshold: 5
+          periodSeconds: 10
+          successThreshold: 1
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /metrics
+            port: http
+          timeoutSeconds: 5
+          failureThreshold: 5
+          periodSeconds: 10
+          successThreshold: 1
+          initialDelaySeconds: 10

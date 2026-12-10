@@ -1,6 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    configmap.reloader.stakater.com/reload: ocm-tls-profile
   labels:
     app.kubernetes.io/name: azure-service-operator
     app.kubernetes.io/version: v2.23.0-hcpclusters.2

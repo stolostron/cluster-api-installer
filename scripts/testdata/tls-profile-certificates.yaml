@@ -1,0 +1,124 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: capi-selfsigned-issuer
+  namespace: multicluster-engine
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: capi-serving-cert
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - capi-webhook-service.multicluster-engine.svc
+    - capi-webhook-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: capi-selfsigned-issuer
+  secretName: capi-webhook-service-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: mce-capi-webhook-config-issuer
+  namespace: multicluster-engine
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mce-capi-webhook-config
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - mce-capi-webhook-config-service.multicluster-engine.svc
+    - mce-capi-webhook-config-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: mce-capi-webhook-config-issuer
+  secretName: mce-capi-webhook-config-service-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: capz-selfsigned-issuer
+  namespace: multicluster-engine
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: capz-serving-cert
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - capz-webhook-service.multicluster-engine.svc
+    - capz-webhook-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: capz-selfsigned-issuer
+  secretName: capz-webhook-service-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: azureserviceoperator-selfsigned-issuer
+  namespace: multicluster-engine
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: azureserviceoperator-serving-cert
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - azureserviceoperator-webhook-service.multicluster-engine.svc
+    - azureserviceoperator-webhook-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: azureserviceoperator-selfsigned-issuer
+  secretName: webhook-server-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: azureserviceoperator-metrics-server-cert
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - azureserviceoperator-controller-manager-metrics-service.multicluster-engine.svc
+    - azureserviceoperator-controller-manager-metrics-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: azureserviceoperator-selfsigned-issuer
+  secretName: metrics-server-cert
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: capa-selfsigned-issuer
+  namespace: multicluster-engine
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: capa-serving-cert
+  namespace: multicluster-engine
+spec:
+  dnsNames:
+    - capa-webhook-service.multicluster-engine.svc
+    - capa-webhook-service.multicluster-engine.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: capa-selfsigned-issuer
+  secretName: capa-webhook-service-cert

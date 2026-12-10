@@ -3,9 +3,13 @@ set -e
 set -o pipefail
 GENERATED_MOCK_CLIENT_CA_CERT_FILE=""
 GENERATED_MOCK_CLIENT_CA_KEY_FILE=""
+GENERATED_PROXY_CA_CERT_FILE=""
+GENERATED_MANIFEST_FILE=""
 cleanup_mock_client_ca() {
     [ -z "$GENERATED_MOCK_CLIENT_CA_CERT_FILE" ] || rm -f -- "$GENERATED_MOCK_CLIENT_CA_CERT_FILE"
     [ -z "$GENERATED_MOCK_CLIENT_CA_KEY_FILE" ] || rm -f -- "$GENERATED_MOCK_CLIENT_CA_KEY_FILE"
+    [ -z "$GENERATED_PROXY_CA_CERT_FILE" ] || rm -f -- "$GENERATED_PROXY_CA_CERT_FILE"
+    [ -z "$GENERATED_MANIFEST_FILE" ] || rm -f -- "$GENERATED_MANIFEST_FILE"
 }
 trap cleanup_mock_client_ca EXIT
 DO_INIT_KIND=${INIT_KIND:-true}
@@ -133,7 +137,18 @@ function ensure_tls_profile_configmap {
     echo "Using ocm-tls-profile in $source_namespace"
 }
 
+# CAPI owns the shared Reloader used by CAPZ/ASO TLS-profile annotations.
+# Keep it in the install set and before providers (the sorted chart list does this).
 CHARTS=$(echo cluster-api $*|tr ' ' '\n'|sort -u|tr '\n' ' ')
+
+case " $CHARTS " in
+    *" cluster-api-provider-azure "*)
+        if [ ! -f "charts/cluster-api$CHART_SUFFIX/Chart.yaml" ]; then
+            echo "ERROR: CAPZ uses the shared Reloader from charts/cluster-api$CHART_SUFFIX; include that chart before installing CAPZ"
+            exit 1
+        fi
+        ;;
+esac
 
 if [ "$ARO_NULL_PROVISIONING" = "true" ] ; then
     CHARTS="$CHARTS aro-mockup-proxy"
@@ -152,7 +167,8 @@ if [ "$DO_DEPLOY" = true ] ; then
         echo "        PROJECT: $PROJECT"
         echo "      NAMESPACE: $NAMESPACE"
         kubectl $KUBE_CONTEXT get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl $KUBE_CONTEXT create namespace "$NAMESPACE" 
-        if [ "$PROJECT" = "cluster-api" ] || [ "$PROJECT" = "cluster-api-provider-azure" ]; then
+        if [ "$USE_KIND" != true ] && [ "$USE_K8S" != true ] \
+            && { [ "$PROJECT" = "cluster-api" ] || [ "$PROJECT" = "cluster-api-provider-azure" ]; }; then
             ensure_tls_profile_configmap "$NAMESPACE"
         fi
         # Create prerequisites for aro-mockup-proxy
@@ -233,10 +249,25 @@ if [ "$DO_DEPLOY" = true ] ; then
         echo "      HELM ARGS: --set Release.Namespace=$NAMESPACE" ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG $CLIENT_CERTIFICATE_SIGNER_ARG
         HELM_NAME_ARG=""
         [ -n "$HELM_RELEASE_NAME" ] && HELM_NAME_ARG="--name-template=$HELM_RELEASE_NAME"
-        helm template $HELM_NAME_ARG $CHART --include-crds --namespace "$NAMESPACE" \
-            --set imagePullSecret=${IMAGE_PULL_SECRET_B64} \
-            --set "Release.Namespace=$NAMESPACE" \
-            ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG $CLIENT_CERTIFICATE_SIGNER_ARG|kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f - --server-side --force-conflicts
+        if [ -z "$CHART_SUFFIX" ]; then
+            # The unsuffixed charts are Backplane inputs. Apply the same namespace
+            # mapping here so the shared TLS profile and workloads land together.
+            GENERATED_MANIFEST_FILE=$(mktemp /var/tmp/deploy-charts-manifests.XXXXXXXX.yaml)
+            helm template $HELM_NAME_ARG $CHART --include-crds --namespace "$NAMESPACE" \
+                --set imagePullSecret=${IMAGE_PULL_SECRET_B64} \
+                --set "Release.Namespace=$NAMESPACE" \
+                ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG $CLIENT_CERTIFICATE_SIGNER_ARG > "$GENERATED_MANIFEST_FILE"
+            MCE_NAMESPACE="$NAMESPACE" "$SCRIPT_DIR/transform-backplane-chart-for-kind.py" \
+                --namespace-only "$GENERATED_MANIFEST_FILE"
+            kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f "$GENERATED_MANIFEST_FILE" --server-side --force-conflicts
+            rm -f -- "$GENERATED_MANIFEST_FILE"
+            GENERATED_MANIFEST_FILE=""
+        else
+            helm template $HELM_NAME_ARG $CHART --include-crds --namespace "$NAMESPACE" \
+                --set imagePullSecret=${IMAGE_PULL_SECRET_B64} \
+                --set "Release.Namespace=$NAMESPACE" \
+                ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG $CLIENT_CERTIFICATE_SIGNER_ARG|kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f - --server-side --force-conflicts
+        fi
         # Wait for cert-manager to issue the TLS certificate before proceeding
         if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -z "${DEV_ENDPOINT:-}" ] ; then
             echo "  Waiting for TLS secret aro-mockup-proxy-tls to be created by cert-manager..."
@@ -277,25 +308,49 @@ fi
 if [ "$ARO_NULL_PROVISIONING" = "true" ] && echo "$CHARTS" | grep -q "aro-mockup-proxy"; then
     echo "========= Configuring ARO null-provisioning mode ========="
 
-    # Get the mockup proxy service endpoint (in capz-system namespace)
-    MOCKUP_PROXY_SERVICE="aro-mockup-proxy.capz-system.svc.cluster.local:8443"
+    AZURE_NAMESPACE="multicluster-engine"
+    PROXY_NAMESPACE="capz-system"
+    if [ "$USE_KIND" = true ]; then
+        AZURE_NAMESPACE="capz-system"
+    elif [ "$USE_K8S" = true ]; then
+        PROXY_NAMESPACE="multicluster-engine"
+    fi
+
+    # The mockup proxy and its certificate may live separately from the shared controllers.
+    MOCKUP_PROXY_SERVICE="aro-mockup-proxy.${PROXY_NAMESPACE}.svc.cluster.local:8443"
     echo "Mockup proxy service: $MOCKUP_PROXY_SERVICE"
 
     # Configure Azure Service Operator to use the mockup proxy
     # ASO reads these env vars from the aso-controller-settings secret via valueFrom,
     # so we patch the secret rather than the deployment to avoid value/valueFrom conflicts
     if echo "$CHARTS" | grep -q "cluster-api-provider-azure"; then
+        # Pod volumes cannot reference Secrets across namespaces. Copy only the public
+        # CA certificate into the controller namespace; do not copy the proxy private key.
+        GENERATED_PROXY_CA_CERT_FILE="$(mktemp /var/tmp/aro-mockup-proxy-ca.XXXXXXXX)"
+        kubectl $KUBE_CONTEXT -n "$PROXY_NAMESPACE" get secret aro-mockup-proxy-tls \
+            -o jsonpath='{.data.ca\.crt}' | base64 --decode > "$GENERATED_PROXY_CA_CERT_FILE"
+        if [ ! -s "$GENERATED_PROXY_CA_CERT_FILE" ]; then
+            echo "ERROR: aro-mockup-proxy-tls in $PROXY_NAMESPACE has no ca.crt" >&2
+            exit 1
+        fi
+        PROXY_CA_SHA256=$(sha256sum "$GENERATED_PROXY_CA_CERT_FILE" | awk '{print $1}')
+        if [ "$PROXY_NAMESPACE" != "$AZURE_NAMESPACE" ]; then
+            kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" create secret generic aro-mockup-proxy-tls \
+                --from-file="ca.crt=$GENERATED_PROXY_CA_CERT_FILE" \
+                --dry-run=client -o yaml | kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" apply -f -
+        fi
+
         echo "Patching aso-controller-settings secret to use mockup proxy..."
 
-        kubectl $KUBE_CONTEXT -n capz-system patch secret aso-controller-settings \
+        kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" patch secret aso-controller-settings \
             --type merge -p "{\"stringData\":{\"AZURE_RESOURCE_MANAGER_ENDPOINT\":\"https://$MOCKUP_PROXY_SERVICE\",\"AZURE_RESOURCE_MANAGER_AUDIENCE\":\"https://management.azure.com/\"}}" \
             || echo "Warning: Failed to patch aso-controller-settings secret"
 
         # Patch ASO deployment to trust the mockup proxy CA certificate and restart
         # Skip if already patched (idempotent)
-        if ! kubectl $KUBE_CONTEXT -n capz-system get deployment azureserviceoperator-controller-manager -o jsonpath='{.spec.template.spec.volumes[*].name}' | grep -q mockup-proxy-ca; then
+        if ! kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" get deployment azureserviceoperator-controller-manager -o jsonpath='{.spec.template.spec.volumes[*].name}' | grep -q mockup-proxy-ca; then
             echo "Patching ASO deployment to trust mockup proxy CA..."
-            kubectl $KUBE_CONTEXT -n capz-system patch deployment azureserviceoperator-controller-manager --type=json -p='[
+            kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" patch deployment azureserviceoperator-controller-manager --type=json -p='[
               {"op":"add","path":"/spec/template/spec/volumes/-","value":{"name":"mockup-proxy-ca","secret":{"secretName":"aro-mockup-proxy-tls","items":[{"key":"ca.crt","path":"ca.crt"}]}}},
               {"op":"add","path":"/spec/template/spec/containers/0/volumeMounts/-","value":{"name":"mockup-proxy-ca","mountPath":"/etc/ssl/certs/aro-mockup-proxy-ca.crt","subPath":"ca.crt","readOnly":true}},
               {"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"SSL_CERT_FILE","value":"/etc/ssl/certs/aro-mockup-proxy-ca.crt"}}
@@ -309,9 +364,9 @@ if [ "$ARO_NULL_PROVISIONING" = "true" ] && echo "$CHARTS" | grep -q "aro-mockup
 
         # Configure CAPZ controller to route ARM calls through the mockup proxy
         # CAPZ reads AZURE_RESOURCE_MANAGER_ENDPOINT to override the default ARM endpoint
-        if ! kubectl $KUBE_CONTEXT -n capz-system get deployment capz-controller-manager -o jsonpath='{.spec.template.spec.volumes[*].name}' | grep -q mockup-proxy-ca; then
+        if ! kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" get deployment capz-controller-manager -o jsonpath='{.spec.template.spec.volumes[*].name}' | grep -q mockup-proxy-ca; then
             echo "Patching CAPZ deployment to use mockup proxy..."
-            kubectl $KUBE_CONTEXT -n capz-system patch deployment capz-controller-manager --type=json -p='[
+            kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" patch deployment capz-controller-manager --type=json -p='[
               {"op":"add","path":"/spec/template/spec/volumes/-","value":{"name":"mockup-proxy-ca","secret":{"secretName":"aro-mockup-proxy-tls","items":[{"key":"ca.crt","path":"ca.crt"}]}}},
               {"op":"add","path":"/spec/template/spec/containers/0/volumeMounts/-","value":{"name":"mockup-proxy-ca","mountPath":"/etc/ssl/certs/aro-mockup-proxy-ca.crt","subPath":"ca.crt","readOnly":true}},
               {"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"SSL_CERT_FILE","value":"/etc/ssl/certs/aro-mockup-proxy-ca.crt"}},
@@ -320,6 +375,17 @@ if [ "$ARO_NULL_PROVISIONING" = "true" ] && echo "$CHARTS" | grep -q "aro-mockup
         else
             echo "CAPZ deployment already patched with mockup proxy CA, skipping"
         fi
+
+        for deployment in azureserviceoperator-controller-manager capz-controller-manager; do
+            previous_ca_sha256=$(kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" get deployment "$deployment" \
+                -o jsonpath='{.spec.template.metadata.annotations.aro-mockup-proxy-ca-sha256}' 2>/dev/null || true)
+            if [ "$previous_ca_sha256" != "$PROXY_CA_SHA256" ]; then
+                echo "Updating proxy CA checksum on $deployment to trigger a rollout"
+                kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" patch deployment "$deployment" --type=merge \
+                    -p="{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"aro-mockup-proxy-ca-sha256\":\"$PROXY_CA_SHA256\"}}}}}"
+                kubectl $KUBE_CONTEXT -n "$AZURE_NAMESPACE" rollout status "deployment/$deployment" --timeout=600s
+            fi
+        done
         echo "✓ CAPZ controller configured to use mockup proxy"
     fi
 

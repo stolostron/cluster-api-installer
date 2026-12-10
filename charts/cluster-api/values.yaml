@@ -7,3 +7,7 @@ webhook:
   image:
     tag: 5.0-dev
     url: quay.io/acm-d/mce-capi-webhook-config-rhel9
+reloader:
+  image:
+    url: ghcr.io/stakater/reloader
+    tag: v1.4.25

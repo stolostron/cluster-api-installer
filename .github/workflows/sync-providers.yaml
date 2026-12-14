@@ -56,7 +56,7 @@ jobs:
       with:
         branch: ${{ format('{0}-pr-patches-{1}', inputs.dst-branch, matrix.short-name) }}
     - name: checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: ${{ inputs.dst-branch }}
     - name: Sync
@@ -65,7 +65,7 @@ jobs:
     - name: Create Pull Request
       id: cpr
       if: ${{ steps.sync.outputs[format('updated_{0}', matrix.project)] == 'true' && steps.check-branch-exists.outputs.exists == 'false' }}
-      uses: peter-evans/create-pull-request@v7
+      uses: peter-evans/create-pull-request@v8
       with:
         commit-message: ${{ matrix.display-name }} Update report
         add-paths: ${{ matrix.add-paths }}
@@ -88,7 +88,7 @@ jobs:
     - name: Create Jira task
       id: jira
       if: ${{ steps.sync.outputs[format('updated_{0}', matrix.project)] == 'true' && steps.check-branch-exists.outputs.exists == 'false' }}
-      uses: fjogeleit/http-request-action@v1
+      uses: fjogeleit/http-request-action@v2
       with:
         url: "${{ env.JIRA_BASE_URL }}/rest/api/2/issue/"
         bearerToken: ${{ secrets.JIRA_API_TOKEN }}
@@ -110,7 +110,7 @@ jobs:
     - name: Update epic in Jira task
       id: jira-epic
       if: ${{ steps.jira.outputs.status == '201' && fromJson(steps.jira.outputs.response).id != '' }}
-      uses: fjogeleit/http-request-action@v1
+      uses: fjogeleit/http-request-action@v2
       with:
         url: "${{ env.JIRA_BASE_URL }}/rest/api/2/issue/${{fromJson(steps.jira.outputs.response).id}}"
         bearerToken: ${{ secrets.JIRA_API_TOKEN }}

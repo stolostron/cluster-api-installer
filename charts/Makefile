@@ -1,8 +1,8 @@
-OCP_VERSION ?= 5.1
-MCE_VERSION ?= 5.1-dev
+OCP_VERSION ?= 5.2
+MCE_VERSION ?= 5.2-dev
 SYNC2CHARTS ?= true
 
-DEFAULT_BRANCH ?= release-5.1
+DEFAULT_BRANCH ?= release-5.2
 CAPA_BRANCH ?= backplane-5.0
 CAPZ_BRANCH ?= release-1.27
 CAPZ_ASO_VERSION ?= v2.23.0-hcpclusters.2

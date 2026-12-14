@@ -16,7 +16,8 @@
     "baseBranchPatterns": [
         "main",
         "backplane-5.0",
-        "/^backplane-2\\.1[0-99]$/"
+        "/^backplane-2\\.1[0-99]$/",
+        "backplane-5.1"
     ],
     "tekton": {
         "includePaths": [
@@ -53,7 +54,8 @@
             ],
             "matchBaseBranches": [
                 "backplane-5.0",
-                "/^backplane-2\\.1[0-99]$\/"
+                "/^backplane-2\\.1[0-99]$/",
+                "backplane-5.1"
             ],
             "matchUpdateTypes": [
                 "major",
@@ -65,7 +67,8 @@
             "matchBaseBranches": [
                 "main",
                 "backplane-5.0",
-                "/^backplane-2\\.1[0-99]$/"
+                "/^backplane-2\\.1[0-99]$/",
+                "backplane-5.1"
             ],
             "matchManagers": [
                 "tekton"

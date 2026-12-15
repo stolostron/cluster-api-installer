@@ -19,7 +19,7 @@ COPY . .
 RUN CGO_ENABLED=1 go build -o mockup-proxy *.go
 
 # Runtime image
-FROM alpine:3.24
+FROM alpine:3.25
 
 # Install runtime dependencies
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates sqlite-libs sqlite

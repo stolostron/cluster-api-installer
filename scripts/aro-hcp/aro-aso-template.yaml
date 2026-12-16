@@ -145,7 +145,7 @@ spec:
         group: network.azure.com
         kind: VirtualNetworksSubnet
         name: "${VNET}-${SUBNET}"
-      vmSize: "Standard_D4s_v3"
+      vmSize: "Standard_D4s_v5"
     version:
       channelGroup: stable
       id: "${OCP_VERSION_MP}"

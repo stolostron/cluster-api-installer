@@ -767,7 +767,7 @@ spec:
   version: "\${OCP_VERSION_MP}"
   platform:
     subnet: "/subscriptions/\${AZURE_SUBSCRIPTION_ID}/resourceGroups/\${RESOURCEGROUPNAME}/providers/Microsoft.Network/virtualNetworks/\${VNET}/subnets/\${SUBNET}"
-    vmSize: "Standard_D4s_v3"
+    vmSize: "Standard_D4s_v5"
     diskSizeGiB: 128
     diskStorageAccountType: "Premium_LRS"
   labels:

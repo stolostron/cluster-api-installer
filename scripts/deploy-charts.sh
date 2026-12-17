@@ -6,11 +6,21 @@ DO_DEPLOY=${DO_DEPLOY:-true}
 DO_CHECK=${DO_CHECK:-true}
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 IMAGE_PULL_SECRET_B64=${IMAGE_PULL_SECRET_B64:-eyJhdXRocyI6e319}
+# ASO CRDs (<crd-name>/<version>) that must be served once the Azure kind chart
+# is applied; see scripts/check-aso-crds.sh. ASO runs with --crd-management=none,
+# so it only reconciles kinds whose CRDs this chart installs. Keep the names in
+# sync with CAPZ_ASO_CRDS in config-kind/cluster-api-provider-azure/hack.sh.
+# An empty value falls back to the default: the check cannot be disabled.
+# ASO_CRD_CHECK_TIMEOUT (default 60s), if set in the environment, is passed
+# through to check-aso-crds.sh. It bounds each kubectl API request and each
+# Established wait, not the total duration of the check (kubectl may retry
+# API discovery).
+ASO_REQUIRED_CRDS=${ASO_REQUIRED_CRDS:-diagnosticsettings.insights.azure.com/v1api20210501preview}
 declare -A DEPLOYMENTS=()
 
 [ -s ./replace-params ] && . ./replace-params
 
-if [ "$USE_KIND" = true -o "$USE_K8S" = true ] ; then
+if [ "$USE_KIND" = true ] || [ "$USE_K8S" = true ] ; then
     [ "$USE_KIND" = true ] && CHART_SUFFIX="-kind"
     [ "$USE_K8S" = true ] && CHART_SUFFIX="-k8s"
     if [ -n "$USE_KUBECONFIG" ] ; then
@@ -42,7 +52,7 @@ function set_namespace_and_t {
         T="capi"
         NAMESPACE=${NAMESPACE:-"capi-system"}
         DEPLOYMENTS[$NAMESPACE]="${T}-controller-manager"
-        if [ "$USE_KIND" != true -a "$USE_K8S" != true ] ; then
+        if [ "$USE_KIND" != true ] && [ "$USE_K8S" != true ] ; then
             DEPLOYMENTS[$NAMESPACE]="${DEPLOYMENTS[$NAMESPACE]} mce-capi-webhook-config"
         fi
         ;;
@@ -77,6 +87,7 @@ function set_namespace_and_t {
     esac
 }
 
+# shellcheck disable=SC2048 # chart names may be passed as one space-separated word
 CHARTS=$(echo cluster-api $*|tr ' ' '\n'|sort -u|tr '\n' ' ')
 
 if [ "$ARO_NULL_PROVISIONING" = "true" ] ; then
@@ -118,10 +129,11 @@ if [ "$DO_DEPLOY" = true ] ; then
         fi
         # Pass DEV_ENDPOINT to aro-mockup-proxy chart when set
         DEV_ENDPOINT_ARG=""
-        if [ "$PROJECT" = "aro-mockup-proxy" -a -n "$DEV_ENDPOINT" ] ; then
+        if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -n "$DEV_ENDPOINT" ] ; then
             DEV_ENDPOINT_ARG="--set config.devEndpoint=$DEV_ENDPOINT --set kubeconfig.secretName="
             echo "  DEV_ENDPOINT: $DEV_ENDPOINT (hcpOpenShiftCluster requests will be forwarded)"
         fi
+        # shellcheck disable=SC2154 # helm_add_args_a is defined in ./replace-params
         echo "      HELM ARGS: --set Release.Namespace=$NAMESPACE" ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG
         HELM_NAME_ARG=""
         [ -n "$HELM_RELEASE_NAME" ] && HELM_NAME_ARG="--name-template=$HELM_RELEASE_NAME"
@@ -129,6 +141,19 @@ if [ "$DO_DEPLOY" = true ] ; then
             --set imagePullSecret=${IMAGE_PULL_SECRET_B64} \
             --set "Release.Namespace=$NAMESPACE" \
             ${helm_add_args_a[$T]} $DEV_ENDPOINT_ARG|kubectl $KUBE_CONTEXT -n "$NAMESPACE" apply -f - --server-side --force-conflicts
+        # Fail the bootstrap now, independently of DO_CHECK, if ASO CRDs required
+        # by the Azure kind chart consumers are missing or unusable.
+        # ASO (--crd-management=none) discovers labelled CRDs at process startup.
+        # The check verifies through the API that each CRD is present, Established,
+        # serves the version and carries the ASO label. It is designed for a fresh
+        # bootstrap, where the CRDs are applied before the ASO Deployment. It does
+        # not restart an already-running ASO pod or prove that such a pod has
+        # refreshed its controllers.
+        if [ "$PROJECT" = "cluster-api-provider-azure" ] && [ "$CHART_SUFFIX" = "-kind" ] ; then
+            echo "      CHECK ASO CRDs: $ASO_REQUIRED_CRDS"
+            # shellcheck disable=SC2086 # ASO_REQUIRED_CRDS is a space-separated list
+            KUBE_CONTEXT="$KUBE_CONTEXT" "${SCRIPT_DIR}/check-aso-crds.sh" $ASO_REQUIRED_CRDS
+        fi
         # Wait for cert-manager to issue the TLS certificate before proceeding
         if [ "$PROJECT" = "aro-mockup-proxy" ] && [ -z "${DEV_ENDPOINT:-}" ] ; then
             echo "  Waiting for TLS secret aro-mockup-proxy-tls to be created by cert-manager..."
@@ -156,7 +181,7 @@ if [ "$DO_CHECK" = true ] ; then
                 echo "Waiting for $D controller (in $i namespace):"
                 kubectl $KUBE_CONTEXT events -n "$i" --watch &
                 CH_PID=$!
-                trap "kill $CH_PID 2>/dev/null || true" EXIT
+                trap 'kill "$CH_PID" 2>/dev/null || true' EXIT
                 kubectl $KUBE_CONTEXT -n "$i" wait deployment/${D} --for condition=Available=True  --timeout=10m
                 kill $CH_PID 2>/dev/null || true
                 echo

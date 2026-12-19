@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: capz-system/azureserviceoperator-serving-cert
+  name: azureserviceoperator-portal-mwh
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /mutate-portal-azure-com-v20250401preview-dashboard
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: default.v20250401preview.dashboards.portal.azure.com
+  rules:
+  - apiGroups:
+    - portal.azure.com
+    apiVersions:
+    - v20250401preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - dashboards
+  sideEffects: None

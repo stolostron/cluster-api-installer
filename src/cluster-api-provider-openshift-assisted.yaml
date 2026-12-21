@@ -409,6 +409,15 @@ spec:
                 description: CpuArchitecture specifies the target CPU architecture.
                   Default is x86_64
                 type: string
+              installerArgs:
+                description: |-
+                  InstallerArgs is the additional installer arguments to be passed to the host at install time.
+                  They are appended to the arguments derived from KernelArguments, and are restricted to the
+                  flags assisted-service allows.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
               kernelArguments:
                 description: |-
                   KernelArguments is the additional kernel arguments to be passed during boot time of the discovery image.
@@ -668,8 +677,10 @@ spec:
                 description: v1beta1Conditions holds the v1beta1 style conditions
                   for backward compatibility with CAPI conditions utilities.
                 items:
-                  description: Condition defines an observation of a Cluster API resource
-                    operational state.
+                  description: |-
+                    Condition defines an observation of a Cluster API resource operational state.
+
+                    Deprecated: This type is deprecated and is going to be removed when support for v1beta1 will be dropped. Please see https://github.com/kubernetes-sigs/cluster-api/blob/main/docs/proposals/20240916-improve-status-in-CAPI-resources.md for more details.
                   properties:
                     lastTransitionTime:
                       description: |-
@@ -1066,6 +1077,15 @@ spec:
                         description: CpuArchitecture specifies the target CPU architecture.
                           Default is x86_64
                         type: string
+                      installerArgs:
+                        description: |-
+                          InstallerArgs is the additional installer arguments to be passed to the host at install time.
+                          They are appended to the arguments derived from KernelArguments, and are restricted to the
+                          flags assisted-service allows.
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: atomic
                       kernelArguments:
                         description: |-
                           KernelArguments is the additional kernel arguments to be passed during boot time of the discovery image.
@@ -2402,6 +2422,18 @@ spec:
                           Defaults to None for baremetal platform workload clusters or vCurrent otherwise.
                         type: string
                     type: object
+                  cloudControllerManager:
+                    description: |-
+                      CloudControllerManager configures the cloud controller manager for the cluster.
+                      When enabled, the controller deploys the platform-appropriate CCM on the
+                      workload cluster (e.g. kubevirt-cloud-controller-manager for KubeVirt).
+                    properties:
+                      enabled:
+                        description: |-
+                          Enabled controls whether the platform-appropriate cloud controller manager
+                          is deployed on the workload cluster. Defaults to false.
+                        type: boolean
+                    type: object
                   clusterName:
                     description: |-
                       ClusterName is the friendly name of the cluster. It is used for subdomains,
@@ -2409,6 +2441,26 @@ spec:
                       cluster is useful.
                       If not defined ClusterName will be set as the CAPI ClusterName
                     type: string
+                  csiDriver:
+                    description: |-
+                      CSIDriver configures the platform-specific CSI driver for the cluster.
+                      When enabled, the controller deploys the appropriate CSI driver stack on
+                      the workload cluster (e.g. kubevirt-csi-driver for KubeVirt).
+                    properties:
+                      enabled:
+                        description: |-
+                          Enabled controls whether the platform-appropriate CSI driver is deployed
+                          on the workload cluster. Defaults to false.
+                        type: boolean
+                      infraStorageClass:
+                        description: |-
+                          InfraStorageClass is the StorageClass on the infra cluster used to back
+                          workload cluster PersistentVolumeClaims. Required when Enabled is true.
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: infraStorageClass is required when CSI driver is enabled
+                      rule: '!self.enabled || self.infraStorageClass != '''''
                   diskEncryption:
                     description: DiskEncryption is the configuration to enable/disable
                       disk encryption for cluster nodes.
@@ -2443,6 +2495,25 @@ spec:
                     description: |-
                       ImageRegistryRef is a reference to a configmap containing both the additional
                       image registries and their corresponding certificate bundles to be used in the spoke cluster
+                    properties:
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  infraClusterRef:
+                    description: |-
+                      InfraClusterRef references a Secret containing the kubeconfig for the
+                      infrastructure cluster where workload VMs and supporting resources
+                      (Services, Routes, DNS proxy, golden PVC) are created.
+                      If not set, the controller assumes the management cluster IS the infra
+                      cluster (local-infra topology).
                     properties:
                       name:
                         default: ""
@@ -2505,6 +2576,37 @@ spec:
                   mastersSchedulable:
                     description: Set to true to allow control plane nodes to be schedulable
                     type: boolean
+                  network:
+                    description: |-
+                      Network configures the workload cluster's network parameters.
+                      When set, the controller generates the appropriate Network operator manifest
+                      and injects it via ManifestsConfigMapRefs during installation.
+                    properties:
+                      ovnKubernetes:
+                        description: OVNKubernetes configures OVN-Kubernetes specific
+                          network parameters.
+                        properties:
+                          genevePort:
+                            description: |-
+                              GenevePort is the UDP port for Geneve tunnel traffic in the workload cluster.
+                              Must differ from the infra cluster's Geneve port (default 6081) to avoid conflicts.
+                              Typical value: 9880.
+                            format: int32
+                            maximum: 65535
+                            minimum: 1
+                            type: integer
+                          mtu:
+                            description: |-
+                              MTU is the maximum transmission unit for the workload cluster's pod network.
+                              For KubeVirt environments with bridge networking, this should be lower than
+                              the infra cluster's pod MTU to account for double Geneve encapsulation.
+                              Typical value: 1300 (safe for Azure/AWS/bare-metal with 1500 physical MTU).
+                            format: int32
+                            maximum: 9000
+                            minimum: 576
+                            type: integer
+                        type: object
+                    type: object
                   networkType:
                     description: |-
                       NetworkType is the Container Network Interface (CNI) plug-in to install.
@@ -2687,6 +2789,15 @@ spec:
                     description: CpuArchitecture specifies the target CPU architecture.
                       Default is x86_64
                     type: string
+                  installerArgs:
+                    description: |-
+                      InstallerArgs is the additional installer arguments to be passed to the host at install time.
+                      They are appended to the arguments derived from KernelArguments, and are restricted to the
+                      flags assisted-service allows.
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
                   kernelArguments:
                     description: |-
                       KernelArguments is the additional kernel arguments to be passed during boot time of the discovery image.
@@ -2856,6 +2967,20 @@ spec:
               replicas:
                 format: int32
                 type: integer
+              upgradePolicy:
+                default: Managed
+                description: |-
+                  UpgradePolicy controls how the controller handles workload cluster upgrades.
+                  - Managed (default): the controller actively reverts any externally-initiated
+                    upgrades (e.g., admin running oc adm upgrade on the workload cluster). Only upgrades
+                    driven by updating spec.distributionVersion are allowed.
+                  - Unrestricted: the controller does not block external upgrades. If the workload
+                    cluster is upgraded independently, a VersionDriftDetected condition is surfaced
+                    but no corrective action is taken.
+                enum:
+                - Managed
+                - Unrestricted
+                type: string
             required:
             - distributionVersion
             - machineTemplate
@@ -3056,6 +3181,8 @@ rules:
   - ""
   resources:
   - configmaps
+  - persistentvolumeclaims
+  - services
   verbs:
   - create
   - delete
@@ -3063,6 +3190,26 @@ rules:
   - list
   - patch
   - update
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - namespaces
+  - serviceaccounts
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
   - watch
 - apiGroups:
   - ""
@@ -3076,17 +3223,77 @@ rules:
   - update
   - watch
 - apiGroups:
+  - agent-install.openshift.io
+  resources:
+  - agents
+  - infraenvs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - agent-install.openshift.io
+  resources:
+  - agentserviceconfigs
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
   - apiextensions.k8s.io
   resources:
   - customresourcedefinitions
   verbs:
   - get
   - list
+  - update
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
   - watch
 - apiGroups:
   - bootstrap.cluster.x-k8s.io
   resources:
   - openshiftassistedconfigs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cdi.kubevirt.io
+  resources:
+  - datavolumes
   verbs:
   - create
   - delete
@@ -3182,6 +3389,7 @@ rules:
   - agentclusterinstalls/status
   verbs:
   - get
+  - patch
 - apiGroups:
   - hive.openshift.io
   resources:
@@ -3213,6 +3421,50 @@ rules:
   - patch
   - update
   - watch
+- apiGroups:
+  - operator.openshift.io
+  resources:
+  - dnses
+  - ingresscontrollers
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - clusterrolebindings
+  - rolebindings
+  - roles
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - route.openshift.io
+  resources:
+  - routes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - route.openshift.io
+  resources:
+  - routes/custom-host
+  verbs:
+  - create
+  - patch
+  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -3292,10 +3544,10 @@ spec:
         resources:
           limits:
             cpu: 500m
-            memory: 128Mi
+            memory: 512Mi
           requests:
             cpu: 10m
-            memory: 64Mi
+            memory: 128Mi
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:

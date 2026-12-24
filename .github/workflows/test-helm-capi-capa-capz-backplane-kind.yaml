@@ -1,0 +1,79 @@
+name: Backplane chart transform TLS profile smoke test
+
+on:
+  pull_request:
+    paths:
+      - "charts/cluster-api/**"
+      - "charts/cluster-api-provider-azure/**"
+      - "charts/cluster-api-provider-aws/**"
+      - "config/cluster-api/**"
+      - "config/cluster-api-provider-azure/**"
+      - "config/cluster-api-provider-aws/**"
+      - "scripts/test-backplane-chart-tls-profile-kind.sh"
+      - "scripts/transform-backplane-chart-for-kind.sh"
+      - "scripts/transform-backplane-chart-for-kind.py"
+      - "scripts/testdata/**"
+      - ".github/workflows/test-helm-capi-capa-capz-backplane-kind.yaml"
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "charts/cluster-api/**"
+      - "charts/cluster-api-provider-azure/**"
+      - "charts/cluster-api-provider-aws/**"
+      - "config/cluster-api/**"
+      - "config/cluster-api-provider-azure/**"
+      - "config/cluster-api-provider-aws/**"
+      - "scripts/test-backplane-chart-tls-profile-kind.sh"
+      - "scripts/transform-backplane-chart-for-kind.sh"
+      - "scripts/transform-backplane-chart-for-kind.py"
+      - "scripts/testdata/**"
+      - ".github/workflows/test-helm-capi-capa-capz-backplane-kind.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      KIND_CLUSTER_NAME: backplane-tls-profile
+      KUBE_CONTEXT: kind-backplane-tls-profile
+      MCE_NAMESPACE: multicluster-engine
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v5
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v5
+        with:
+          version: v1.29.0
+
+      - name: Install yq
+        run: |
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.44.5/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          sudo install -m 0755 "$RUNNER_TEMP/yq" /usr/local/bin/yq
+          yq --version
+
+      - name: Create Kind cluster
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: ${{ env.KIND_CLUSTER_NAME }}
+          wait: 180s
+
+      - name: Show cluster info
+        run: |
+          kubectl --context=${{ env.KUBE_CONTEXT }} cluster-info
+          kubectl --context=${{ env.KUBE_CONTEXT }} get nodes -o wide
+
+      - name: Deploy transformed unsuffixed charts and verify TLS profile reloads
+        env:
+          IMAGE_PULL_SECRET_B64: ${{ secrets.QUAY_IMAGE_PULL_SECRET }}
+          CREATE_KIND_CLUSTER: "false"
+        run: scripts/test-backplane-chart-tls-profile-kind.sh

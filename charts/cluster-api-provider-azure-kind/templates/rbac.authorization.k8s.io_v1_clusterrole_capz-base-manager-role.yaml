@@ -269,6 +269,7 @@ rules:
   - keyvault.azure.com
   resources:
   - vaults
+  - vaultkeys
   verbs:
   - create
   - delete

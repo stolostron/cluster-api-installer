@@ -2021,3 +2021,24 @@ webhooks:
     resources:
     - users
   sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: azureserviceoperator-webhook-service
+      namespace: capz-system
+      path: /validate-apimanagement-azure-com-v20250301preview-backend
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: validate.v20250301preview.backends.apimanagement.azure.com
+  rules:
+  - apiGroups:
+    - apimanagement.azure.com
+    apiVersions:
+    - v20250301preview
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - backends
+  sideEffects: None

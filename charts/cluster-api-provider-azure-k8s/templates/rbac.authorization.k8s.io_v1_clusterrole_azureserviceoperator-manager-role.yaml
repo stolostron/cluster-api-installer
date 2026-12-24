@@ -832,6 +832,7 @@ rules:
   resources:
   - applications
   - securitygroups
+  - serviceprincipals
   verbs:
   - create
   - delete
@@ -846,6 +847,8 @@ rules:
   - applications/finalizers
   - applications/status
   - securitygroups/status
+  - serviceprincipals/finalizers
+  - serviceprincipals/status
   - users/finalizers
   verbs:
   - get
@@ -1392,6 +1395,27 @@ rules:
   - patch
   - update
 - apiGroups:
+  - portal.azure.com
+  resources:
+  - dashboards
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - portal.azure.com
+  resources:
+  - dashboards/finalizers
+  - dashboards/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - quota.azure.com
   resources:
   - quotas
@@ -1522,6 +1546,27 @@ rules:
   - queueauthorizationrules/status
   - topicauthorizationrules/finalizers
   - topicauthorizationrules/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - servicelinker.azure.com
+  resources:
+  - linkers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - servicelinker.azure.com
+  resources:
+  - linkers/finalizers
+  - linkers/status
   verbs:
   - get
   - patch
